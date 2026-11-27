@@ -43,6 +43,7 @@ import config
 import downloader as dl
 import events
 import importer
+import instance_lock
 import maintenance
 import recognize
 import tunnel
@@ -1134,11 +1135,21 @@ def setup_logging() -> None:
     console = logging.StreamHandler()
     for handler in (file_handler, console):
         handler.setFormatter(fmt)
-    logging.basicConfig(level=logging.INFO, handlers=[file_handler, console])
+    logging.basicConfig(level=config.LOG_LEVEL, handlers=[file_handler, console])
+
+
+ALREADY_RUNNING_EXIT = 3   # start_bot.bat nu repornește botul la codul ăsta
+LOCK_PATH = config.BASE_DIR / "bot.lock"
 
 
 async def main() -> None:
     setup_logging()
+    lock = instance_lock.InstanceLock(LOCK_PATH)
+    if not lock.acquire():
+        log.error("Botul rulează deja (PID %s); a doua copie nu pornește.",
+                  instance_lock.read_owner_pid(LOCK_PATH) or "?")
+        sys.exit(ALREADY_RUNNING_EXIT)
+    log.info("Blocare obținută: %s (PID %s)", LOCK_PATH.name, os.getpid())
     if not config.FFMPEG_PATH:
         sys.exit("[EROARE] Nu găsesc ffmpeg. Instalează-l sau setează FFMPEG_PATH în .env.")
 
@@ -1162,6 +1173,7 @@ async def main() -> None:
             tunnel_proc.kill()
         if runner:
             await runner.cleanup()
+        lock.release()
 
 
 if __name__ == "__main__":

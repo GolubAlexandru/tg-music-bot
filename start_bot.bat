@@ -22,6 +22,11 @@ echo Jurnal: logs\bot.log. Ca sa-l opresti: inchide fereastra.
 echo.
 ".venv\Scripts\python.exe" bot.py
 set CODE=%ERRORLEVEL%
+if "%CODE%"=="3" (
+    echo.
+    echo [%date% %time%] Botul ruleaza deja intr-o alta fereastra - nu pornesc a doua copie.
+    goto :eof
+)
 if "%CODE%"=="0" (
     echo.
     echo [%date% %time%] Botul s-a oprit normal.

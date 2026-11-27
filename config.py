@@ -65,5 +65,14 @@ IMPORT_MAX = int(os.getenv("IMPORT_MAX", "") or 1000)
 SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID", "").strip()
 SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET", "").strip()
 
+# Nivelul jurnalului (logs/bot.log + consolă): DEBUG, INFO, WARNING, ERROR. Implicit INFO.
+_LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+LOG_LEVEL = os.getenv("LOG_LEVEL", "").strip().upper() or "INFO"
+if LOG_LEVEL == "WARN":
+    LOG_LEVEL = "WARNING"
+if LOG_LEVEL not in _LOG_LEVELS:
+    print(f"[ATENTIE] LOG_LEVEL={LOG_LEVEL!r} nu e valid ({', '.join(_LOG_LEVELS)}); folosesc INFO.")
+    LOG_LEVEL = "INFO"
+
 # Opțional: fișier cookies.txt (format Netscape) pentru videoclipuri cu restricție de vârstă.
 COOKIES_FILE = os.getenv("COOKIES_FILE", "").strip() or None
