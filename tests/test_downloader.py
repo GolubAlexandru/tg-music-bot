@@ -46,6 +46,7 @@ def test_chosen_bitrate_always_fits():
     ("Sign in to confirm you're not a bot", "err_bot"),
     ("This video is private", "err_private"),
     ("Video not available in your country", "err_geo"),
+    ("The uploader has not made this video available in your country", "err_geo"),   # mesajul real yt-dlp
     ("This video is geo restricted", "err_geo"),
     ("Unsupported URL: https://example.com", "err_invalid"),
     ("Video unavailable. This video has been removed", "err_unavailable"),

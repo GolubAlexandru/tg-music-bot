@@ -1,6 +1,9 @@
 """Texte afișate: etichete de piese, date, durate și metadate pentru fișierele audio trimise."""
 
+import logging
 import re
+
+log = logging.getLogger("music_bot.formatting")
 
 AUDIO_EXTENSIONS = (".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac", ".wav")
 
@@ -26,6 +29,11 @@ def fmt_duration(seconds: int) -> str:
 
 
 def is_audio_document(doc) -> bool:
+    # Filtrul F.document.func(...) o apelează și pentru mesaje fără document (vocal, video, poză,
+    # sticker), cu doc=None: fără verificarea asta, mesajul dădea eroare și nu mai ajungea la Shazam.
+    if doc is None:
+        log.debug("[FIX] is_audio_document: mesaj fără document → nu e fișier audio")
+        return False
     name = (doc.file_name or "").lower()
     return (doc.mime_type or "").startswith("audio/") or name.endswith(AUDIO_EXTENSIONS)
 

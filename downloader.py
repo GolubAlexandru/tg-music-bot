@@ -86,7 +86,10 @@ def friendly_error(exc: Exception) -> str:
         return "err_bot"
     if "private" in msg:
         return "err_private"
-    if any(s in msg for s in ("not available in your country", "geo restrict", "geo-restrict")):
+    # „available in your country” prinde și „not available in your country”, și mesajul real al
+    # yt-dlp: „The uploader has not made this video available in your country”.
+    if any(s in msg for s in ("available in your country", "geo restrict", "geo-restrict")):
+        log.debug("[FIX] friendly_error: restricție geografică → err_geo (%s)", msg[:120])
         return "err_geo"
     if any(s in msg for s in ("unsupported url", "is not a valid url", "no suitable extractor")):
         return "err_invalid"

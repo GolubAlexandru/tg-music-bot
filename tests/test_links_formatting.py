@@ -80,3 +80,28 @@ def test_file_ext_and_audio_document():
     assert fmt.is_audio_document(SimpleNamespace(file_name="x.opus", mime_type=None))
     assert fmt.is_audio_document(SimpleNamespace(file_name=None, mime_type="audio/mpeg"))
     assert not fmt.is_audio_document(SimpleNamespace(file_name="doc.pdf", mime_type="application/pdf"))
+
+
+# ---------------------------------------------------------------- regresie: mesaje fără document
+
+def test_is_audio_document_handles_missing_document():
+    assert fmt.is_audio_document(None) is False
+
+
+@pytest.mark.parametrize("kind", ["voice", "video_note", "sticker", "photo"])
+def test_audio_filter_does_not_crash_on_other_media(kind):
+    """Filtrul din handlers/media.py: un vocal / sticker / poză nu e fișier audio și nu dă eroare."""
+    import datetime as dt
+    from aiogram import F
+    from aiogram.types import Chat, Message, PhotoSize, Sticker, VideoNote, Voice
+
+    media = {
+        "voice": {"voice": Voice(file_id="v", file_unique_id="v", duration=5)},
+        "video_note": {"video_note": VideoNote(file_id="n", file_unique_id="n", length=240, duration=5)},
+        "sticker": {"sticker": Sticker(file_id="s", file_unique_id="s", type="regular", width=1, height=1,
+                                       is_animated=False, is_video=False)},
+        "photo": {"photo": [PhotoSize(file_id="p", file_unique_id="p", width=1, height=1)]},
+    }[kind]
+    msg = Message(message_id=1, date=dt.datetime.now(), chat=Chat(id=1, type="private"), **media)
+    flt = F.audio | F.document.func(fmt.is_audio_document)
+    assert not flt.resolve(msg)
