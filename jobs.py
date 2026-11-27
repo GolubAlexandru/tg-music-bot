@@ -1,0 +1,110 @@
+"""Sarcinile din fundal: backup, verificarea yt-dlp, rezumatul lunar, sincronizare, culoarea copertelor."""
+
+import asyncio
+import contextlib
+import datetime as dt
+import html
+import logging
+
+from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
+
+import config
+import maintenance
+from i18n import month_name, t
+from keyboards import app_keyboard
+from runtime import db, user_lang
+from services.delivery import compute_color
+from services.sync import sync_playlists
+
+log = logging.getLogger("music_bot")
+
+BACKUP_DIR = config.BASE_DIR / "backups"
+MAINTENANCE_EVERY = 6 * 3600  # secunde; backup-ul se face oricum o singură dată pe zi
+RECAP_LATEST_DAY = 7          # dacă botul a fost oprit pe 1, rezumatul pleacă la prima pornire până pe 7
+COLOR_BACKFILL_PAUSE = 1.5    # secunde între piese, ca să nu încărcăm rețeaua la pornire
+
+
+async def maintenance_loop(bot: Bot) -> None:
+    """În fundal: backup zilnic al bazei + anunț pentru admini când apare un yt-dlp mai nou."""
+    notified: str | None = None
+    await asyncio.sleep(15)  # lăsăm întâi botul să pornească de tot
+    while True:
+        try:
+            await asyncio.to_thread(maintenance.backup_db, config.DB_PATH, BACKUP_DIR)
+        except Exception:
+            log.exception("Backup-ul bazei de date a eșuat")
+        try:
+            current, latest = await asyncio.to_thread(maintenance.ytdlp_versions)
+            if maintenance.is_newer(latest, current) and latest != notified:
+                log.warning("yt-dlp %s e disponibil (instalat: %s)", latest, current)
+                for admin in config.ADMIN_USER_IDS:
+                    with contextlib.suppress(TelegramAPIError):  # adminul n-a pornit încă botul
+                        await bot.send_message(admin, t(user_lang(admin), "ytdlp_update",
+                                                        latest=latest, current=current))
+                notified = latest
+        except Exception:
+            log.exception("Verificarea versiunii yt-dlp a eșuat")
+        try:
+            await send_monthly_recaps(bot)
+        except Exception:
+            log.exception("Rezumatul lunar a eșuat")
+        try:
+            await sync_playlists(bot)
+        except Exception:
+            log.exception("Sincronizarea playlisturilor a eșuat")
+        await asyncio.sleep(MAINTENANCE_EVERY)
+
+
+def previous_month(today: dt.date) -> tuple[dt.date, dt.date]:
+    """(prima zi a lunii trecute, prima zi a lunii curente)."""
+    first = today.replace(day=1)
+    return (first - dt.timedelta(days=1)).replace(day=1), first
+
+
+async def send_monthly_recaps(bot: Bot, today: dt.date | None = None) -> int:
+    """Pe 1 ale lunii: fiecărui utilizator cu limbă setată, top 5 piese și top 3 artiști din luna trecută.
+
+    Se trimite o singură dată pe lună (ținut minte în tabelul meta). Întoarce câte mesaje au plecat.
+    """
+    today = today or dt.date.today()
+    key = f"recap:{today:%Y-%m}"
+    if today.day > RECAP_LATEST_DAY or db.get_meta(key):
+        return 0
+    db.set_meta(key, "sent")                    # înainte de trimitere: niciodată de două ori
+    month_start, month_end = previous_month(today)
+    start, end = month_start.isoformat(), month_end.isoformat()
+    sent = 0
+    for user in db.users_with_lang():
+        uid, lang = user["user_id"], user["lang"]
+        if uid not in config.ALLOWED_USER_IDS:
+            continue
+        plays = db.month_play_count(uid, start, end)
+        if not plays:
+            continue
+        songs = db.month_top_songs(uid, start, end, 5)
+        artists = db.month_top_artists(uid, start, end, 3)
+        song_lines = "\n".join(f"{i}. {html.escape(r['artist'])} – {html.escape(r['title'])} · {r['n']}×"
+                               for i, r in enumerate(songs, 1))
+        artist_lines = "\n".join(f"{i}. {html.escape(r['artist'])} · {r['n']}×" for i, r in enumerate(artists, 1))
+        text = t(lang, "recap", month=month_name(lang, month_start.month), year=month_start.year, plays=plays,
+                 songs=song_lines, artists=artist_lines)
+        with contextlib.suppress(TelegramAPIError):
+            await bot.send_message(uid, text, reply_markup=app_keyboard(lang))
+            sent += 1
+        await asyncio.sleep(0.5)
+    log.info("Rezumat lunar %s: %s mesaje", month_start.strftime("%Y-%m"), sent)
+    return sent
+
+
+async def color_backfill() -> None:
+    """La pornire: culoarea pentru piesele mai vechi, câte una la COLOR_BACKFILL_PAUSE secunde."""
+    await asyncio.sleep(20)
+    done = 0
+    while rows := await asyncio.to_thread(db.songs_without_color, 50):
+        for row in rows:
+            await compute_color(row["id"])
+            done += 1
+            await asyncio.sleep(COLOR_BACKFILL_PAUSE)
+    if done:
+        log.info("Culoarea copertei calculată pentru %s piese mai vechi", done)
