@@ -7,14 +7,20 @@ doar dacă le-am păstrat la descărcare. La depășirea limitei de spațiu se �
 Funcțiile sunt blocante — se rulează prin asyncio.to_thread.
 """
 
+import logging
 import shutil
+import time
 from pathlib import Path
 
 import config
 
+log = logging.getLogger("music_bot.cache")
+
 CACHE_DIR = config.BASE_DIR / "cache"
-CACHE_MAX_BYTES = 500 * 1024 * 1024
+CACHE_MAX_BYTES = config.CACHE_MAX_MB * 1024 * 1024
 TG_DOWNLOAD_LIMIT = 20 * 1024 * 1024   # cât poate descărca botul înapoi prin get_file
+OVER_LIMIT_WARN_EVERY = 3600           # secunde între avertismentele „cache plin doar cu piese mari”
+_last_over_limit_warn = 0.0
 
 # Extensiile păstrate în cache și Content-Type-ul lor (pentru /api/audio).
 CONTENT_TYPES = {".mp3": "audio/mpeg", ".m4a": "audio/mp4"}
@@ -49,22 +55,54 @@ def _cached_files() -> list[Path]:
     return [p for ext in CONTENT_TYPES for p in CACHE_DIR.glob(f"*{ext}")]
 
 
-def trim() -> None:
-    """Păstrează cache-ul sub CACHE_MAX_BYTES: piesele mici și vechi pleacă primele."""
+def _scan() -> list[tuple[float, int, Path]]:
     files = []
     for p in _cached_files():
         try:
             st = p.stat()
         except OSError:
             continue
-        files.append((st.st_size > TG_DOWNLOAD_LIMIT, st.st_mtime, st.st_size, p))
-    files.sort()
-    total = sum(f[2] for f in files)
-    for _, _, size, p in files:
+        files.append((st.st_mtime, st.st_size, p))
+    return files
+
+
+def stats() -> dict:
+    """Mărimea cache-ului: total, câte fișiere și câte sunt „protejate” (> 20 MB)."""
+    files = _scan()
+    return {
+        "total_bytes": sum(size for _, size, _ in files),
+        "files": len(files),
+        "protected_files": sum(1 for _, size, _ in files if size > TG_DOWNLOAD_LIMIT),
+    }
+
+
+def trim() -> None:
+    """Păstrează cache-ul sub CACHE_MAX_BYTES: piesele mici și vechi pleacă primele.
+
+    Piesele de peste 20 MB nu se șterg niciodată: Bot API nu le mai dă înapoi, deci fără cache
+    n-ar mai putea fi redate în aplicație. Dacă doar ele depășesc limita, scriem un avertisment.
+    """
+    global _last_over_limit_warn
+    files = _scan()
+    total = sum(size for _, size, _ in files)
+    if total <= CACHE_MAX_BYTES:
+        return
+    removed, freed = 0, 0
+    for _, size, p in sorted(f for f in files if f[1] <= TG_DOWNLOAD_LIMIT):
         if total <= CACHE_MAX_BYTES:
             break
         p.unlink(missing_ok=True)
         total -= size
+        removed += 1
+        freed += size
+    if removed:
+        log.info("Cache curățat: %s fișiere (%.1f MB), rămân %.1f MB", removed, freed / 2**20, total / 2**20)
+    now = time.monotonic()
+    if total > CACHE_MAX_BYTES and now - _last_over_limit_warn >= OVER_LIMIT_WARN_EVERY:
+        _last_over_limit_warn = now
+        protected = sum(1 for _, size, _ in files if size > TG_DOWNLOAD_LIMIT)
+        log.warning("Cache-ul are %.1f MB (limita %s MB) doar din %s piese > 20 MB, care nu se șterg. "
+                    "Mărește CACHE_MAX_MB în .env.", total / 2**20, CACHE_MAX_BYTES // 2**20, protected)
 
 
 def store(song_id: int, src: str | Path) -> None:

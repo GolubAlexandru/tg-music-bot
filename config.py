@@ -65,6 +65,14 @@ IMPORT_MAX = int(os.getenv("IMPORT_MAX", "") or 1000)
 SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID", "").strip()
 SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET", "").strip()
 
+# Câți MB poate ocupa cache/ (MP3-urile păstrate pentru aplicație). Piesele > 20 MB nu se șterg niciodată.
+try:
+    CACHE_MAX_MB = int(os.getenv("CACHE_MAX_MB", "") or 500)
+except ValueError:
+    _fail("CACHE_MAX_MB trebuie să fie un număr întreg (MB).")
+if CACHE_MAX_MB <= 0:
+    _fail("CACHE_MAX_MB trebuie să fie mai mare ca 0.")
+
 # Nivelul jurnalului (logs/bot.log + consolă): DEBUG, INFO, WARNING, ERROR. Implicit INFO.
 _LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 LOG_LEVEL = os.getenv("LOG_LEVEL", "").strip().upper() or "INFO"

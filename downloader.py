@@ -6,6 +6,7 @@ din linkul primit și se codează direct în MP3 (fără normalizare, fără efe
 """
 
 import itertools
+import logging
 import os
 import re
 import subprocess
@@ -16,6 +17,8 @@ from yt_dlp.utils import DownloadError, ExtractorError
 
 import config
 from i18n import t
+
+log = logging.getLogger("music_bot.downloader")
 
 MAX_PLAYLIST_ITEMS = 25
 # Bitrate-urile MP3 permise, de la cel preferat (192) în jos; sub 96 kbps nu coborâm.
@@ -197,6 +200,35 @@ def choose_bitrate(duration: float | None) -> int | None:
     return next((k for k in MP3_BITRATES if estimated_bytes(k, duration) <= MAX_FILE_BYTES), None)
 
 
+def _max_duration() -> int:
+    """Cea mai lungă durată (secunde) care mai încape sub limită la bitrate-ul minim."""
+    low, high = 0, 24 * 3600
+    while low < high:
+        mid = (low + high + 1) // 2
+        if choose_bitrate(mid) is not None:
+            low = mid
+        else:
+            high = mid - 1
+    return low
+
+
+MAX_DURATION_SECONDS = _max_duration()   # ~70 min la 96 kbps
+
+
+def check_downloadable(meta: dict, title: str | None = None, artist: str | None = None) -> None:
+    """Respinge, înainte de descărcare, live-urile și piesele care oricum n-ar încăpea în 50 MB."""
+    if meta.get("is_live") or meta.get("live_status") in ("is_live", "is_upcoming"):
+        log.info("Respinsă înainte de descărcare (live): %s", meta.get("webpage_url") or meta.get("id"))
+        raise DownloadFailed("err_live")
+    duration = meta.get("duration")
+    if duration and choose_bitrate(duration) is None:
+        meta_title, meta_artist = _metadata(meta)
+        name = f"{artist or meta_artist} - {title or meta_title}"
+        log.info("Respinsă înainte de descărcare: %s (%ss > %ss)", name, int(duration), MAX_DURATION_SECONDS)
+        raise DownloadFailed("err_too_big", name=name, kbps=MP3_BITRATES[-1],
+                             size=f"{estimated_bytes(MP3_BITRATES[-1], duration) / 1024 / 1024:.1f}")
+
+
 def download(url: str, workdir: str, title: str | None = None, artist: str | None = None) -> Track:
     """Descarcă doar audio și îl pregătește pentru Telegram (max 50 MB).
 
@@ -211,7 +243,13 @@ def download(url: str, workdir: str, title: str | None = None, artist: str | Non
     }
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=True)
+            # Întâi doar metadatele: o piesă prea lungă sau un live e respins înainte de descărcare.
+            meta = ydl.extract_info(url, download=False)
+            if not meta:
+                raise DownloadFailed("err_no_audio")
+            check_downloadable(meta, title, artist)
+            # Ca la „--load-info-json” din yt-dlp: aceleași metadate, fără a doua extragere.
+            info = ydl.process_ie_result(ydl.sanitize_info(meta, remove_private_keys=True), download=True)
     except (DownloadError, ExtractorError) as exc:
         raise DownloadFailed(friendly_error(exc)) from exc
 

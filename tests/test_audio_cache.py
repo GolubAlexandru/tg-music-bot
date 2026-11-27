@@ -57,6 +57,36 @@ def test_trim_removes_small_and_old_first(cache, monkeypatch):
     assert new_small.exists() and big.exists()
 
 
+def test_trim_never_removes_large_files(cache, monkeypatch, caplog):
+    monkeypatch.setattr(audio_cache, "TG_DOWNLOAD_LIMIT", 100)
+    monkeypatch.setattr(audio_cache, "CACHE_MAX_BYTES", 250)
+    monkeypatch.setattr(audio_cache, "_last_over_limit_warn", -10**9)
+    small = _file(cache, "1.mp3", 50, age=10)
+    big1 = _file(cache, "2.mp3", 150, age=900)
+    big2 = _file(cache, "3.mp3", 150, age=800)
+    with caplog.at_level("WARNING", logger="music_bot.cache"):
+        audio_cache.trim()
+    assert not small.exists()                      # mic: se poate lua din nou de pe Telegram
+    assert big1.exists() and big2.exists()          # mari: de neînlocuit
+    assert "nu se șterg" in caplog.text
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="music_bot.cache"):
+        audio_cache.trim()                          # al doilea avertisment e limitat în timp
+    assert caplog.text == ""
+
+
+def test_stats(cache, monkeypatch):
+    monkeypatch.setattr(audio_cache, "TG_DOWNLOAD_LIMIT", 100)
+    _file(cache, "1.mp3", 50, age=0)
+    _file(cache, "2.m4a", 150, age=0)
+    assert audio_cache.stats() == {"total_bytes": 200, "files": 2, "protected_files": 1}
+
+
+def test_cache_limit_comes_from_config():
+    import config
+    assert audio_cache.CACHE_MAX_BYTES == config.CACHE_MAX_MB * 1024 * 1024
+
+
 def test_trim_noop_under_limit(cache, monkeypatch):
     monkeypatch.setattr(audio_cache, "CACHE_MAX_BYTES", 10_000)
     f = _file(cache, "1.mp3", 100, age=0)

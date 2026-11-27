@@ -96,3 +96,89 @@ def test_safe_filename():
 ])
 def test_copy_target(info, ext):
     assert dl._copy_target(info) == ext
+
+
+# ---------------------------------------------------------------- respingere înainte de descărcare
+
+class _FakeYDL:
+    """Înlocuiește yt_dlp.YoutubeDL: întoarce `meta` și ține minte ce s-a cerut."""
+
+    calls: list = []
+    meta: dict = {}
+
+    def __init__(self, opts):
+        self.opts = opts
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def extract_info(self, url, download=False):
+        _FakeYDL.calls.append(("extract_info", download))
+        return dict(_FakeYDL.meta)
+
+    def sanitize_info(self, info, remove_private_keys=False):
+        return info
+
+    def process_ie_result(self, info, download=True):
+        _FakeYDL.calls.append(("process_ie_result", download))
+        raise RuntimeError("stop: download reached")
+
+
+@pytest.fixture
+def fake_ydl(monkeypatch):
+    _FakeYDL.calls = []
+    monkeypatch.setattr(dl.yt_dlp, "YoutubeDL", _FakeYDL)
+    return _FakeYDL
+
+
+def test_max_duration_matches_choose_bitrate():
+    assert dl.choose_bitrate(dl.MAX_DURATION_SECONDS) == 96
+    assert dl.choose_bitrate(dl.MAX_DURATION_SECONDS + 1) is None
+    assert 65 * 60 < dl.MAX_DURATION_SECONDS < 75 * 60
+
+
+def test_too_long_is_rejected_without_download(fake_ydl, tmp_path):
+    fake_ydl.meta = {"title": "Artist - 3h Mix", "duration": 3 * 3600}
+    with pytest.raises(dl.DownloadFailed) as exc:
+        dl.download("https://x", str(tmp_path))
+    assert exc.value.key == "err_too_big"
+    assert exc.value.params["name"] == "Artist - 3h Mix"
+    assert exc.value.params["kbps"] == 96
+    assert fake_ydl.calls == [("extract_info", False)]
+
+
+def test_too_long_uses_override_names(fake_ydl, tmp_path):
+    fake_ydl.meta = {"title": "whatever", "duration": 5 * 3600}
+    with pytest.raises(dl.DownloadFailed) as exc:
+        dl.download("https://x", str(tmp_path), title="Clean", artist="Band")
+    assert exc.value.params["name"] == "Band - Clean"
+
+
+@pytest.mark.parametrize("meta", [{"is_live": True}, {"live_status": "is_upcoming"}])
+def test_live_is_rejected_without_download(fake_ydl, tmp_path, meta):
+    fake_ydl.meta = {"title": "Stream", **meta}
+    with pytest.raises(dl.DownloadFailed) as exc:
+        dl.download("https://x", str(tmp_path))
+    assert exc.value.key == "err_live"
+    assert fake_ydl.calls == [("extract_info", False)]
+
+
+@pytest.mark.parametrize("duration", [5 * 60, None])
+def test_normal_track_proceeds_to_single_download(fake_ydl, tmp_path, duration):
+    fake_ydl.meta = {"title": "Song", "duration": duration}
+    with pytest.raises(RuntimeError, match="download reached"):
+        dl.download("https://x", str(tmp_path))
+    assert fake_ydl.calls == [("extract_info", False), ("process_ie_result", True)]
+
+
+def test_ytdlp_errors_still_mapped(monkeypatch, tmp_path):
+    class Boom(_FakeYDL):
+        def extract_info(self, url, download=False):
+            raise dl.DownloadError("ERROR: This video is private")
+    monkeypatch.setattr(dl.yt_dlp, "YoutubeDL", Boom)
+    with pytest.raises(dl.DownloadFailed) as exc:
+        dl.download("https://x", str(tmp_path))
+    assert exc.value.key == "err_private"
