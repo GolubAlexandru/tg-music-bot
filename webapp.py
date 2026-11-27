@@ -1,0 +1,613 @@
+"""Serverul pentru aplicația din Telegram (Mini App): pagina + un API mic.
+
+Fiecare cerere către /api e verificată cu semnătura Telegram (initData), deci doar
+utilizatorii din ALLOWED_USER_IDS pot vedea sau reda melodii.
+"""
+
+import asyncio
+import contextlib
+import hashlib
+import hmac
+import json
+import logging
+import re
+import time
+from collections import defaultdict
+from pathlib import Path
+from typing import Awaitable, Callable
+
+from aiohttp import web
+from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.utils.web_app import safe_parse_webapp_init_data
+
+import audio_cache
+import config
+import events
+import importer
+import lyrics
+from database import Database, source_url
+from i18n import DEFAULT_LANG, LANGS, t
+
+log = logging.getLogger("music_bot.webapp")
+
+STATIC_DIR = config.BASE_DIR / "webapp"
+AUDIO_LINK_TTL = 12 * 3600
+INIT_DATA_TTL = 24 * 3600
+PAGE_DEFAULT, PAGE_MAX = 100, 500     # paginarea bibliotecii în aplicație
+LYRICS_RETRY_DAYS = 7                 # versurile negăsite se caută din nou după o săptămână
+RADIO_SIZE = 20                       # câte piese pune „Radio” în coadă
+SSE_PING = 20                        # secunde între „ping”-urile SSE (tunelul închide conexiunile inactive)
+
+_LINK_SECRET = hashlib.sha256(b"audio-links:" + config.BOT_TOKEN.encode()).digest()
+
+SendFn = Callable[[int, object], Awaitable[bool]]       # (chat_id, row) -> trimis?
+DownloadFn = Callable[[int, str], Awaitable[None]]      # (chat_id, url)
+LangFn = Callable[[int, str], Awaitable[None]]          # (user_id, lang)
+ImportFn = Callable[[int, str], Awaitable[None]]        # (user_id, url)
+FetchFn = Callable[[int, str], Awaitable[int | None]]   # (user_id, url) -> id melodie
+
+
+def _sign(song_id: int, user_id: int, exp: int) -> str:
+    msg = f"{song_id}:{user_id}:{exp}".encode()
+    return hmac.new(_LINK_SECRET, msg, hashlib.sha256).hexdigest()[:32]
+
+
+def audio_url(song_id: int, user_id: int) -> str:
+    exp = int(time.time()) + AUDIO_LINK_TTL
+    return f"api/audio/{song_id}?u={user_id}&exp={exp}&sig={_sign(song_id, user_id, exp)}"
+
+
+_YT_ID_RE = re.compile(r"(?:[?&]v=|youtu\.be/|/shorts/|/embed/|/live/)([\w-]{11})")
+
+
+def thumbnail_for(row) -> str | None:
+    """Coperta melodiei: cea salvată sau, pentru YouTube, miniatura video-ului."""
+    if row["thumbnail"]:
+        return row["thumbnail"]
+    for url in (row["webpage_url"], row["url"]):
+        if url and (m := _YT_ID_RE.search(url)):
+            return f"https://i.ytimg.com/vi/{m.group(1)}/mqdefault.jpg"
+    return None
+
+
+def can_delete(row, user_id: int) -> bool:
+    """Ștergerea din biblioteca comună: doar cine a adăugat piesa, sau un admin."""
+    return user_id in config.ADMIN_USER_IDS or (row["added_by"] is not None and row["added_by"] == user_id)
+
+
+def _int_param(request: web.Request, name: str, default: int, low: int, high: int) -> int:
+    try:
+        return max(low, min(high, int(request.query.get(name, default))))
+    except ValueError:
+        return default
+
+
+class MusicWebApp:
+    def __init__(self, bot: Bot, db: Database, send: SendFn, download: DownloadFn, set_lang: LangFn,
+                 import_playlist: ImportFn, fetch_song: FetchFn):
+        self.bot, self.db, self.send, self.download, self.set_lang = bot, db, send, download, set_lang
+        self.import_playlist = import_playlist
+        self.fetch_song = fetch_song
+        self._locks: defaultdict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._tasks: set[asyncio.Task] = set()
+        self._page: tuple | None = None   # (mtime+mărime, ETag, conținut) pentru index.html
+
+    # ---------------------------------------------------------- utilitare
+
+    def _song(self, row, user_id: int, liked: set[int] | None = None) -> dict:
+        if liked is None:
+            liked = self.db.liked_ids(user_id)
+        return {
+            "id": row["id"],
+            "title": row["title"],
+            "artist": row["artist"],
+            "added": row["created_at"],
+            "thumb": thumbnail_for(row),
+            "src": audio_url(row["id"], user_id),
+            "can_delete": can_delete(row, user_id),
+            "liked": row["id"] in liked,
+            "plays": row["play_count"],
+            "color": row["color"] or None,
+        }
+
+    def _songs(self, rows, user_id: int) -> list[dict]:
+        liked = self.db.liked_ids(user_id)   # o singură interogare pentru toată lista
+        return [self._song(r, user_id, liked) for r in rows]
+
+    def _lang(self, user_id: int) -> str:
+        row = self.db.get_user(user_id)
+        return (row["lang"] if row else None) or DEFAULT_LANG
+
+    def _playlist(self, row, user_id: int | None = None) -> dict:
+        covers = self.db.playlist_songs(row["id"], limit=4)
+        return {
+            "id": row["id"],
+            "name": row["name"],
+            "description": row["description"],
+            "count": row["count"],
+            "updated": row["updated_at"],
+            "is_public": bool(row["is_public"]),
+            "owner_name": row["owner_name"] or "",
+            "mine": row["owner_id"] == user_id,
+            "covers": [{"thumb": thumbnail_for(s), "seed": s["artist"] + s["title"],
+                        "label": s["artist"] or s["title"]} for s in covers],
+            # playlist importat: de unde („Spotify”, „Yandex Music”…) și dacă se sincronizează zilnic
+            "source": (row["description"] or "").split(" · ", 1)[0] if source_url(row) else None,
+            "sync": bool(row["sync_enabled"]) if source_url(row) else False,
+        }
+
+    async def _body(self, request: web.Request) -> dict:
+        try:
+            body = await request.json()
+            return body if isinstance(body, dict) else {}
+        except ValueError:
+            return {}
+
+    def _own_playlist(self, request: web.Request, body: dict):
+        """Playlistul din cerere, doar dacă aparține utilizatorului."""
+        try:
+            row = self.db.get_playlist(int(body.get("id") or request.match_info.get("id")))
+        except (TypeError, ValueError):
+            return None
+        return row if row and row["owner_id"] == request["user_id"] else None
+
+    @web.middleware
+    async def auth(self, request: web.Request, handler):
+        if not request.path.startswith("/api/") or request.path.startswith("/api/audio/"):
+            return await handler(request)
+        init_data = request.headers.get("X-Init-Data", "")
+        if not init_data and request.path == "/api/events":
+            # EventSource nu poate trimite antete → initData vine în URL, verificat la fel
+            init_data = request.query.get("init", "")
+        try:
+            data = safe_parse_webapp_init_data(config.BOT_TOKEN, init_data)
+        except ValueError:
+            return web.json_response({"error": "open_in_tg"}, status=401)
+        if time.time() - data.auth_date.timestamp() > INIT_DATA_TTL:
+            return web.json_response({"error": "expired"}, status=401)
+        if not data.user or data.user.id not in config.ALLOWED_USER_IDS:
+            uid = data.user.id if data.user else "?"
+            return web.json_response({"error": "forbidden", "id": uid}, status=403)
+        request["user_id"] = data.user.id
+        request["tg_user"] = data.user
+        return await handler(request)
+
+    async def _json_id(self, request: web.Request):
+        try:
+            body = await request.json()
+            return self.db.get(int(body["id"]))
+        except (ValueError, KeyError, TypeError):
+            return None
+
+    async def _ensure_cached(self, row):
+        async with self._locks[row["id"]]:
+            path = audio_cache.path_for(row["id"])          # .mp3 sau .m4a, dacă există deja
+            if not path.exists():
+                file = await self.bot.get_file(row["file_id"])   # max 20 MB prin Bot API
+                # extensia reală a fișierului de pe Telegram (piesele noi pot fi .m4a)
+                path = audio_cache.path_for(row["id"], Path(file.file_path or "").suffix)
+                tmp = path.with_suffix(".dl")
+                await self.bot.download_file(file.file_path, tmp, timeout=120)
+                tmp.replace(path)
+                await asyncio.to_thread(audio_cache.trim)
+            else:
+                path.touch()
+        return path
+
+    # ---------------------------------------------------------- rute
+
+    async def index(self, request: web.Request) -> web.StreamResponse:
+        """Pagina, cu ETag: Telegram o revalidează și primește 304 dacă nu s-a schimbat."""
+        path = STATIC_DIR / "index.html"
+        st = path.stat()
+        key = (st.st_mtime_ns, st.st_size)
+        if not self._page or self._page[0] != key:
+            body = await asyncio.to_thread(path.read_bytes)
+            self._page = (key, f'"{hashlib.sha256(body).hexdigest()[:32]}"', body)
+        _, etag, body = self._page
+        headers = {"ETag": etag, "Cache-Control": "no-cache"}
+        wanted = [t.strip().removeprefix("W/") for t in request.headers.get("If-None-Match", "").split(",")]
+        if etag in wanted or "*" in wanted:
+            return web.Response(status=304, headers=headers)
+        return web.Response(body=body, content_type="text/html", charset="utf-8", headers=headers)
+
+    async def events(self, request: web.Request) -> web.StreamResponse:
+        """Actualizări live (Server-Sent Events): piese noi/șterse, playlisturi, progresul importului."""
+        uid = request["user_id"]
+        resp = web.StreamResponse(headers={
+            "Content-Type": "text/event-stream", "Cache-Control": "no-cache", "X-Accel-Buffering": "no",
+        })
+        await resp.prepare(request)
+        q = events.bus.subscribe(uid)
+        try:
+            await resp.write(b"retry: 3000\n: conectat\n\n")
+            while True:
+                try:
+                    item = await asyncio.wait_for(q.get(), timeout=SSE_PING)
+                except asyncio.TimeoutError:
+                    await resp.write(b": ping\n\n")   # ține conexiunea deschisă prin tunel
+                    continue
+                if item is None:                      # serverul se oprește
+                    break
+                name, data = item
+                await resp.write(f"event: {name}\ndata: {json.dumps(data)}\n\n".encode())
+        except ConnectionResetError:
+            pass                                      # aplicația s-a închis
+        finally:
+            events.bus.unsubscribe(uid, q)
+        return resp
+
+    async def me(self, request: web.Request) -> web.Response:
+        tg_user = request["tg_user"]
+        row = self.db.touch_user(tg_user.id, tg_user.first_name, tg_user.username)
+        bot_user = await self.bot.me()
+        return web.json_response({
+            "id": tg_user.id,
+            "lang": row["lang"],
+            "since": row["created_at"],
+            "bot_username": bot_user.username,
+            # Linkul t.me/bot?startapp= deschide „Main Mini App” setată în @BotFather, deci merge doar
+            # cu un link fix (WEBAPP_URL). Cu tunelul rapid (link nou la fiecare pornire) folosim
+            # t.me/bot?start=pl_<id>: botul răspunde cu un buton care deschide aplicația pe playlist.
+            "share_mode": "startapp" if config.WEBAPP_URL else "start",
+            **self.db.stats(tg_user.id),
+        })
+
+    async def lang(self, request: web.Request) -> web.Response:
+        try:
+            lang = (await request.json())["lang"]
+        except (ValueError, KeyError, TypeError):
+            lang = None
+        if lang not in LANGS:
+            return web.json_response({"error": "bad_lang"}, status=400)
+        await self.set_lang(request["user_id"], lang)
+        return web.json_response({"ok": True, "lang": lang})
+
+    async def songs(self, request: web.Request) -> web.Response:
+        """Biblioteca, pe pagini: ?limit=&offset= (și ?q= pentru căutare, ?filter=favorites)."""
+        q = request.query.get("q", "").strip()
+        limit = _int_param(request, "limit", PAGE_DEFAULT, 1, PAGE_MAX)
+        offset = _int_param(request, "offset", 0, 0, 10**9)
+        uid = request["user_id"]
+        favorites = request.query.get("filter") == "favorites"
+        # cerem un rând în plus ca să știm dacă mai urmează o pagină
+        if favorites:
+            rows = await asyncio.to_thread(self.db.favorites, uid, limit + 1, offset, q)
+        elif q:
+            rows = await asyncio.to_thread(self.db.search, q, limit + 1, offset)
+        else:
+            rows = await asyncio.to_thread(self.db.recent, limit + 1, offset)
+        has_more = len(rows) > limit
+        if favorites:
+            total = None if q else await asyncio.to_thread(self.db.likes_count, uid)
+        else:
+            total = None if q else await asyncio.to_thread(self.db.count)
+        return web.json_response({"songs": self._songs(rows[:limit], uid), "has_more": has_more, "total": total})
+
+    async def songs_batch(self, request: web.Request) -> web.Response:
+        """Melodiile după o listă de id-uri (aplicația reface coada salvată la redeschidere)."""
+        ids = (await self._body(request)).get("ids")
+        if not isinstance(ids, list):
+            return web.json_response({"error": "not_found"}, status=404)
+        ids = [i for i in ids if isinstance(i, int)][:1000]
+        rows = await asyncio.to_thread(self.db.get_many, ids)
+        return web.json_response({"songs": self._songs(rows, request["user_id"])})
+
+    async def top(self, request: web.Request) -> web.Response:
+        """Cele mai ascultate melodii din bibliotecă."""
+        limit = _int_param(request, "limit", 10, 1, 50)
+        rows = await asyncio.to_thread(self.db.top_played, limit)
+        return web.json_response({"songs": self._songs(rows, request["user_id"])})
+
+    async def like(self, request: web.Request) -> web.Response:
+        body = await self._body(request)
+        row = self.db.get(body["id"]) if isinstance(body.get("id"), int) else None
+        if not row:
+            return web.json_response({"error": "not_found"}, status=404)
+        liked = bool(body.get("liked", True))
+        self.db.set_like(request["user_id"], row["id"], liked)
+        return web.json_response({"ok": True, "liked": liked})
+
+    async def played(self, request: web.Request) -> web.Response:
+        """Aplicația anunță că o piesă a fost ascultată (după ~30 s sau până la capăt)."""
+        body = await self._body(request)
+        row = self.db.get(body["id"]) if isinstance(body.get("id"), int) else None
+        if not row:
+            return web.json_response({"error": "not_found"}, status=404)
+        self.db.add_play(row["id"], request["user_id"])
+        if isinstance(body.get("duration"), (int, float)) and 0 < body["duration"] < 24 * 3600:
+            self.db.set_duration(row["id"], int(body["duration"]))
+        return web.json_response({"ok": True})
+
+    async def get_lyrics(self, request: web.Request) -> web.Response:
+        """Versurile piesei (LRCLIB), cu cache în bază. ?duration= ajută la potrivire."""
+        try:
+            row = self.db.get(int(request.match_info["id"]))
+        except ValueError:
+            row = None
+        if not row:
+            return web.json_response({"error": "not_found"}, status=404)
+        cached = self.db.get_lyrics(row["id"])
+        if cached and (cached["found"] or cached["age_days"] < LYRICS_RETRY_DAYS):
+            lyr = lyrics.Lyrics(cached["synced"], cached["plain"], bool(cached["instrumental"]))
+        else:
+            duration = row["duration"]
+            if not duration:
+                with contextlib.suppress(KeyError, ValueError):
+                    duration = int(float(request.query["duration"])) or None
+                if duration:
+                    self.db.set_duration(row["id"], duration)
+            try:
+                lyr = await asyncio.to_thread(lyrics.fetch, row["artist"], row["title"], duration)
+            except Exception:
+                return web.json_response({"error": "lyrics_failed"}, status=502)
+            self.db.save_lyrics(row["id"], lyr.synced, lyr.plain, lyr.instrumental, lyr.found)
+        return web.json_response({"synced": lyr.synced, "plain": lyr.plain, "instrumental": lyr.instrumental})
+
+    async def search_online(self, request: web.Request) -> web.Response:
+        """Căutare liberă pe YouTube (ca în Spotify); marcăm ce e deja în bibliotecă."""
+        q = request.query.get("q", "").strip()
+        if len(q) < 2:
+            return web.json_response({"results": []})
+        results = await asyncio.to_thread(importer.search_youtube, q, 12)
+        out = []
+        uid = request["user_id"]
+        liked = self.db.liked_ids(uid)
+        for r in results:
+            row = self.db.find_by_url(r["url"])
+            out.append({**r, "song": self._song(row, uid, liked) if row else None})
+        return web.json_response({"results": out})
+
+    async def radio(self, request: web.Request) -> web.Response:
+        """„Radio” de la o piesă: ~20 de piese asemănătoare (mixul YouTube Music), întâi cele din bibliotecă.
+
+        Cele online nu se descarcă acum — aplicația le cere prin /api/fetch abia când ajung la rând.
+        """
+        body = await self._body(request)
+        row = self.db.get(body["id"]) if isinstance(body.get("id"), int) else None
+        if not row:
+            return web.json_response({"error": "not_found"}, status=404)
+        yt_id = next((m.group(1) for u in (row["webpage_url"], row["url"]) if u and (m := _YT_ID_RE.search(u))), None)
+        try:
+            if not yt_id:   # piesă venită din Spotify fără link YouTube salvat, fișier trimis etc.
+                found = await asyncio.to_thread(importer.search_youtube, f"{row['artist']} {row['title']}", 1)
+                yt_id = found[0]["yt_id"] if found else None
+            items = await asyncio.to_thread(importer.radio, yt_id, RADIO_SIZE + 5) if yt_id else []
+        except Exception:
+            log.exception("Radio pentru %s", row["id"])
+            items = []
+        uid = request["user_id"]
+        liked = self.db.liked_ids(uid)
+        library, online = [], []
+        for it in items:
+            song = self.db.find_by_url(it["url"])
+            if song and song["id"] != row["id"]:
+                library.append(self._song(song, uid, liked))
+            elif not song:
+                online.append(it)
+        online = online[:max(0, RADIO_SIZE - len(library))]
+        return web.json_response({"library": library, "online": online})
+
+    async def fetch(self, request: web.Request) -> web.Response:
+        """Descarcă un rezultat YouTube în bibliotecă și îl întoarce gata de redat."""
+        yt_id = str((await self._body(request)).get("yt_id") or "")
+        if not re.fullmatch(r"[\w-]{11}", yt_id):
+            return web.json_response({"error": "bad_link"}, status=400)
+        url = f"https://www.youtube.com/watch?v={yt_id}"
+        try:
+            song_id = await self.fetch_song(request["user_id"], url)
+        except Exception:
+            log.exception("Fetch %s", url)
+            song_id = None
+        row = self.db.get(song_id) if song_id else None
+        if not row:
+            return web.json_response({"error": "fetch_failed"}, status=502)
+        return web.json_response({"song": self._song(row, request["user_id"])})
+
+    async def random(self, request: web.Request) -> web.Response:
+        row = self.db.random()
+        return web.json_response({"song": self._song(row, request["user_id"]) if row else None})
+
+    async def send_to_chat(self, request: web.Request) -> web.Response:
+        row = await self._json_id(request)
+        if not row:
+            return web.json_response({"error": "not_found"}, status=404)
+        ok = await self.send(request["user_id"], row)
+        return web.json_response({"ok": ok})
+
+    async def delete(self, request: web.Request) -> web.Response:
+        row = await self._json_id(request)
+        if not row:
+            return web.json_response({"error": "not_found"}, status=404)
+        uid = request["user_id"]
+        if not can_delete(row, uid):
+            return web.json_response(
+                {"error": "delete_forbidden", "message": t(self._lang(uid), "delete_forbidden")}, status=403)
+        self.db.delete(row["id"])
+        audio_cache.remove(row["id"])
+        return web.json_response({"ok": True})
+
+    async def add(self, request: web.Request) -> web.Response:
+        try:
+            url = str((await request.json())["url"]).strip()
+        except (ValueError, KeyError, TypeError):
+            url = ""
+        if not url.lower().startswith(("http://", "https://")):
+            return web.json_response({"error": "bad_link"}, status=400)
+        task = asyncio.create_task(self.download(request["user_id"], url))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return web.json_response({"ok": True})
+
+    async def audio(self, request: web.Request) -> web.StreamResponse:
+        try:
+            song_id = int(request.match_info["id"])
+            uid, exp = int(request.query["u"]), int(request.query["exp"])
+            sig = request.query["sig"]
+        except (KeyError, ValueError):
+            raise web.HTTPForbidden()
+        if (exp < time.time() or uid not in config.ALLOWED_USER_IDS
+                or not hmac.compare_digest(sig, _sign(song_id, uid, exp))):
+            raise web.HTTPForbidden()
+        row = self.db.get(song_id)
+        if not row:
+            raise web.HTTPNotFound()
+        try:
+            path = await self._ensure_cached(row)
+        except TelegramBadRequest as exc:
+            log.info("Nu pot reda %s în aplicație: %s", song_id, exc)
+            raise web.HTTPRequestEntityTooLarge(max_size=20 * 1024 * 1024, actual_size=0)
+        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=3600",
+                                               "Content-Type": audio_cache.content_type(path)})
+
+    # ---------------------------------------------------------- playlisturi
+
+    async def pl_import(self, request: web.Request) -> web.Response:
+        url = str((await self._body(request)).get("url") or "").strip()
+        if not re.match(r"(?i)^(https?://|spotify:)", url):
+            return web.json_response({"error": "bad_link"}, status=400)
+        task = asyncio.create_task(self.import_playlist(request["user_id"], url))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return web.json_response({"ok": True})
+
+    async def pl_list(self, request: web.Request) -> web.Response:
+        uid = request["user_id"]
+        if request.query.get("scope") == "public":
+            rows = self.db.public_playlists(uid)
+        else:
+            rows = self.db.playlists(uid)
+        return web.json_response({"playlists": [self._playlist(r, uid) for r in rows]})
+
+    def _visible_playlist(self, request: web.Request, playlist_id):
+        """Playlistul, dacă e al utilizatorului sau e public."""
+        try:
+            row = self.db.get_playlist(int(playlist_id))
+        except (TypeError, ValueError):
+            return None
+        if row and (row["owner_id"] == request["user_id"] or row["is_public"]):
+            return row
+        return None
+
+    async def pl_get(self, request: web.Request) -> web.Response:
+        row = self._visible_playlist(request, request.match_info.get("id"))
+        if not row:
+            return web.json_response({"error": "not_found"}, status=404)
+        uid = request["user_id"]
+        songs = self._songs(self.db.playlist_songs(row["id"]), uid)
+        return web.json_response({"playlist": self._playlist(row, uid), "songs": songs})
+
+    async def pl_copy(self, request: web.Request) -> web.Response:
+        body = await self._body(request)
+        row = self._visible_playlist(request, body.get("id"))
+        if not row:
+            return web.json_response({"error": "not_found"}, status=404)
+        uid = request["user_id"]
+        new_id = self.db.copy_playlist(row["id"], uid, row["name"])
+        return web.json_response({"playlist": self._playlist(self.db.get_playlist(new_id), uid)})
+
+    async def pl_create(self, request: web.Request) -> web.Response:
+        body = await self._body(request)
+        name = str(body.get("name") or "").strip()[:100] or "Playlist"
+        pid = self.db.create_playlist(request["user_id"], name)
+        song_id = body.get("song_id")
+        if isinstance(song_id, int) and self.db.get(song_id):
+            self.db.add_to_playlist(pid, song_id)
+        return web.json_response({"playlist": self._playlist(self.db.get_playlist(pid), request["user_id"])})
+
+    async def pl_update(self, request: web.Request) -> web.Response:
+        body = await self._body(request)
+        row = self._own_playlist(request, body)
+        if not row:
+            return web.json_response({"error": "not_found"}, status=404)
+        name = str(body.get("name") or "").strip()[:100] or row["name"]
+        description = (str(body.get("description") or "").strip()[:300] if "description" in body
+                       else row["description"])
+        self.db.update_playlist(row["id"], name, description)
+        if isinstance(body.get("is_public"), bool):
+            self.db.set_public(row["id"], body["is_public"])
+        if isinstance(body.get("sync"), bool):
+            self.db.set_sync(row["id"], body["sync"])
+        if isinstance(body.get("song_ids"), list):
+            ids = [i for i in body["song_ids"] if isinstance(i, int)]
+            current = {s["id"] for s in self.db.playlist_songs(row["id"])}
+            for removed in current - set(ids):
+                self.db.remove_from_playlist(row["id"], removed)
+            self.db.reorder_playlist(row["id"], [i for i in ids if i in current])
+        return web.json_response({"playlist": self._playlist(self.db.get_playlist(row["id"]), request["user_id"])})
+
+    async def pl_delete(self, request: web.Request) -> web.Response:
+        row = self._own_playlist(request, await self._body(request))
+        if not row:
+            return web.json_response({"error": "not_found"}, status=404)
+        self.db.delete_playlist(row["id"])
+        return web.json_response({"ok": True})
+
+    async def pl_add(self, request: web.Request) -> web.Response:
+        body = await self._body(request)
+        row = self._own_playlist(request, body)
+        song = self.db.get(body["song_id"]) if isinstance(body.get("song_id"), int) else None
+        if not row or not song:
+            return web.json_response({"error": "not_found"}, status=404)
+        added = self.db.add_to_playlist(row["id"], song["id"])
+        return web.json_response({"ok": True, "added": added})
+
+    async def pl_remove(self, request: web.Request) -> web.Response:
+        body = await self._body(request)
+        row = self._own_playlist(request, body)
+        if not row or not isinstance(body.get("song_id"), int):
+            return web.json_response({"error": "not_found"}, status=404)
+        self.db.remove_from_playlist(row["id"], body["song_id"])
+        return web.json_response({"ok": True})
+
+    async def pl_with_song(self, request: web.Request) -> web.Response:
+        try:
+            song_id = int(request.query["song_id"])
+        except (KeyError, ValueError):
+            return web.json_response({"error": "not_found"}, status=404)
+        return web.json_response({"ids": self.db.playlists_with_song(request["user_id"], song_id)})
+
+    # ---------------------------------------------------------- pornire
+
+    async def _close_events(self, _app: web.Application) -> None:
+        events.bus.close_all()                        # conexiunile SSE se închid la oprire
+
+    async def start(self, port: int) -> web.AppRunner:
+        app = web.Application(middlewares=[self.auth])
+        app.router.add_get("/", self.index)
+        app.router.add_get("/api/me", self.me)
+        app.router.add_get("/api/events", self.events)
+        app.router.add_post("/api/lang", self.lang)
+        app.router.add_get("/api/songs", self.songs)
+        app.router.add_get("/api/search_online", self.search_online)
+        app.router.add_post("/api/fetch", self.fetch)
+        app.router.add_post("/api/radio", self.radio)
+        app.router.add_get("/api/random", self.random)
+        app.router.add_get("/api/top", self.top)
+        app.router.add_post("/api/songs/batch", self.songs_batch)
+        app.router.add_post("/api/like", self.like)
+        app.router.add_post("/api/played", self.played)
+        app.router.add_get("/api/lyrics/{id:\\d+}", self.get_lyrics)
+        app.router.add_post("/api/send", self.send_to_chat)
+        app.router.add_post("/api/delete", self.delete)
+        app.router.add_post("/api/add", self.add)
+        app.router.add_get("/api/audio/{id}", self.audio)
+        app.router.add_get("/api/playlists", self.pl_list)
+        app.router.add_get("/api/playlists/with_song", self.pl_with_song)
+        app.router.add_get("/api/playlists/{id:\\d+}", self.pl_get)
+        app.router.add_post("/api/playlists/create", self.pl_create)
+        app.router.add_post("/api/playlists/import", self.pl_import)
+        app.router.add_post("/api/playlists/copy", self.pl_copy)
+        app.router.add_post("/api/playlists/update", self.pl_update)
+        app.router.add_post("/api/playlists/delete", self.pl_delete)
+        app.router.add_post("/api/playlists/add", self.pl_add)
+        app.router.add_post("/api/playlists/remove", self.pl_remove)
+        app.on_shutdown.append(self._close_events)
+        events.bus.bind(asyncio.get_running_loop())
+        self.db.subscribe(events.bus.on_db_event)     # schimbările din bază → aplicațiile deschise
+        runner = web.AppRunner(app, access_log=None, shutdown_timeout=3)
+        await runner.setup()
+        await web.TCPSite(runner, "127.0.0.1", port).start()
+        log.info("Serverul aplicației ascultă pe http://127.0.0.1:%s", port)
+        return runner

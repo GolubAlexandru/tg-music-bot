@@ -1,0 +1,3331 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Music</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, #0f1218);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #1a1f29));
+    --text: var(--tg-theme-text-color, #f4f6fa);
+    --hint: var(--tg-theme-hint-color, #8a94a6);
+    --accent: var(--tg-theme-button-color, #6c8cff);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --danger: var(--tg-theme-destructive-text-color, #ff5a5f);
+    --sep: color-mix(in srgb, var(--hint) 18%, transparent);
+    --soft: color-mix(in srgb, var(--hint) 12%, transparent);
+    --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+    --r: 16px;
+    --tabbar: 62px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  body { padding-bottom: calc(var(--tabbar) + var(--safe-b) + 24px); min-height: 100vh; overflow-x: hidden; }
+  body.has-player { padding-bottom: calc(var(--tabbar) + var(--safe-b) + 92px); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+  input, textarea { font: inherit; color: var(--text); }
+  [hidden] { display: none !important; }
+  svg.ic { width: 22px; height: 22px; flex: none; display: block; }
+  .ic-sm svg.ic { width: 18px; height: 18px; }
+
+  /* ---------- antet ---------- */
+  header { position: sticky; top: 0; z-index: 5; padding: 16px 16px 10px;
+    background: linear-gradient(var(--bg) 78%, color-mix(in srgb, var(--bg) 0%, transparent)); }
+  .top { display: flex; align-items: center; gap: 8px; }
+  .top h1 { flex: 1; margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.6px; min-width: 0; }
+  .top h1 small { display: block; font-size: 13px; font-weight: 500; color: var(--hint); letter-spacing: 0; margin-top: 1px; }
+  .round { width: 40px; height: 40px; border-radius: 50%; background: var(--card); flex: none;
+    display: grid; place-items: center; transition: transform .15s var(--ease), background .2s; }
+  .round:active { transform: scale(.9); }
+  .round.on { background: var(--accent); color: var(--accent-text); }
+
+  .field { display: flex; align-items: center; gap: 10px; margin-top: 12px; background: var(--card);
+    border-radius: 14px; padding: 0 14px; color: var(--hint); transition: box-shadow .2s; }
+  .field:focus-within { box-shadow: 0 0 0 2px var(--accent-soft); }
+  .field input { flex: 1; border: 0; outline: 0; background: transparent; padding: 12px 0; min-width: 0; color: var(--text); }
+  .field input::placeholder { color: var(--hint); }
+  .field .clear { display: none; color: var(--hint); }
+  .field.has-text .clear { display: grid; }
+  .field .go { background: var(--accent); color: var(--accent-text); border-radius: 10px; padding: 7px 13px;
+    font-weight: 650; font-size: 14px; }
+  #addBox { display: none; }
+  #addBox.open { display: flex; animation: drop .25s var(--ease); }
+  @keyframes drop { from { opacity: 0; transform: translateY(-6px) } }
+
+  main { padding: 2px 12px; }
+
+  /* ---------- coperte ---------- */
+  .cover { width: 48px; height: 48px; border-radius: 10px; flex: none; display: grid; place-items: center;
+    font-weight: 800; font-size: 18px; color: rgba(255,255,255,.92); position: relative; overflow: hidden; }
+  .cover img, .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .pl-cover.grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  .tile { position: relative; overflow: hidden; display: grid; place-items: center; font-size: 60%; }
+  .cover .eq { display: none; position: absolute; inset: 0; z-index: 2; background: rgba(0,0,0,.5);
+    align-items: end; justify-content: center; gap: 3px; padding-bottom: 13px; }
+  li.playing .cover .eq { display: flex; }
+  .eq i { width: 3px; background: #fff; border-radius: 2px; height: 6px; animation: eq .9s ease-in-out infinite; }
+  .eq i:nth-child(2) { animation-delay: -.3s; } .eq i:nth-child(3) { animation-delay: -.6s; }
+  li.paused .eq i { animation-play-state: paused; }
+  @keyframes eq { 0%,100% { height: 5px } 50% { height: 18px } }
+
+  /* ---------- liste ---------- */
+  ul.rows { list-style: none; margin: 0; padding: 4px 0; background: var(--card); border-radius: var(--r); overflow: hidden; }
+  ul.rows li { display: flex; align-items: center; gap: 12px; padding: 7px 8px 7px 12px; position: relative; cursor: pointer;
+    transition: background .15s; }
+  ul.rows li:active { background: var(--soft); }
+  .meta { flex: 1; min-width: 0; }
+  .meta b, .meta span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta b { font-weight: 600; font-size: 15.5px; }
+  li.playing .meta b { color: var(--accent); }
+  .meta span { color: var(--hint); font-size: 13.5px; margin-top: 1px; }
+  .icon-btn { width: 38px; height: 38px; border-radius: 50%; color: var(--hint); flex: none; display: grid; place-items: center;
+    transition: transform .15s var(--ease), color .15s; }
+  .icon-btn:active { transform: scale(.88); }
+  .toggle { width: 32px; height: 32px; flex: none; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--hint) 60%, transparent);
+    color: var(--hint); display: grid; place-items: center; transition: all .2s var(--ease); margin-right: 4px; }
+  .toggle svg.ic { width: 18px; height: 18px; }
+  .toggle.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); transform: scale(1.05); }
+
+  .sec-title { margin: 18px 6px 9px; font-weight: 800; font-size: 18px; letter-spacing: -.2px; display: flex; align-items: center; gap: 8px; }
+  .sec-title .spin { width: 16px; height: 16px; border-width: 2px; }
+  .spin { display: inline-block; width: 20px; height: 20px; border: 2.5px solid color-mix(in srgb, var(--hint) 30%, transparent);
+    border-top-color: var(--accent); border-radius: 50%; animation: rot .8s linear infinite; }
+  @keyframes rot { to { transform: rotate(360deg) } }
+  ul.rows li.busy { opacity: .7; pointer-events: none; }
+  .icon-btn.ok { color: var(--accent); }
+  .skel { height: 62px; margin: 0; list-style: none; position: relative; overflow: hidden; }
+  .skel::after { content: ""; position: absolute; left: 12px; right: 12px; top: 8px; bottom: 8px; border-radius: 10px;
+    background: linear-gradient(90deg, var(--soft) 0%, color-mix(in srgb, var(--hint) 22%, transparent) 50%, var(--soft) 100%);
+    background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+  @keyframes shimmer { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+  .empty { text-align: center; color: var(--hint); padding: 54px 28px; }
+  .empty .big { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 20px; background: var(--card);
+    display: grid; place-items: center; color: var(--accent); }
+  .empty .big svg.ic { width: 30px; height: 30px; }
+
+  /* ---------- segmente + carduri playlist ---------- */
+  .segment { display: flex; background: var(--card); border-radius: 12px; padding: 3px; margin-top: 12px; }
+  .segment button { flex: 1; padding: 8px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--hint);
+    display: flex; align-items: center; justify-content: center; gap: 6px; transition: all .2s var(--ease); }
+  .segment button.on { background: var(--accent); color: var(--accent-text); box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+  .segment svg.ic { width: 16px; height: 16px; }
+
+  .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .quick button { background: var(--card); border-radius: var(--r); padding: 14px; text-align: left; display: flex;
+    flex-direction: column; gap: 10px; transition: transform .15s var(--ease); }
+  .quick button:active { transform: scale(.97); }
+  .quick .qi { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #fff; }
+  .quick b { font-size: 14.5px; }
+  .quick span { color: var(--hint); font-size: 12px; margin-top: -6px; }
+
+  .grid-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+  .card { cursor: pointer; min-width: 0; transition: transform .15s var(--ease); }
+  .card:active { transform: scale(.97); }
+  .card .cover { width: 100%; height: auto; aspect-ratio: 1; border-radius: 14px; font-size: 44px;
+    box-shadow: 0 8px 22px rgba(0,0,0,.18); }
+  .card b { display: block; margin-top: 8px; font-size: 14.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .sub { display: flex; align-items: center; gap: 4px; color: var(--hint); font-size: 12.5px; margin-top: 2px;
+    white-space: nowrap; overflow: hidden; }
+  .card .sub svg.ic { width: 13px; height: 13px; }
+  .hint-box { display: flex; gap: 10px; align-items: flex-start; background: var(--accent-soft); color: var(--text);
+    border-radius: 14px; padding: 12px 14px; font-size: 13.5px; margin-bottom: 14px; }
+  .hint-box svg.ic { color: var(--accent); width: 20px; height: 20px; margin-top: 1px; }
+
+  /* ---------- detaliu playlist ---------- */
+  .hero { position: relative; padding: 20px 16px 8px; overflow: hidden; }
+  .hero .bg { position: absolute; inset: -40px -40px 0; z-index: -1; filter: blur(46px) saturate(1.4); opacity: .55;
+    transform: scale(1.1); }
+  .hero .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 20%, var(--bg) 92%); }
+  .hero .cover.big { width: min(60vw, 240px); height: min(60vw, 240px); margin: 6px auto 18px; border-radius: 14px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.45); font-size: 70px; }
+  .hero h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.4px; word-break: break-word; }
+  .hero .desc { color: var(--hint); margin-top: 6px; font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  .hero .owner { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; font-weight: 600; flex-wrap: wrap; }
+  .hero .owner .cover { width: 24px; height: 24px; border-radius: 50%; font-size: 11px; }
+  .hero .owner .dot { color: var(--hint); font-weight: 400; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px;
+    font-weight: 600; background: var(--soft); color: var(--hint); }
+  .badge.pub { background: var(--accent-soft); color: var(--accent); }
+  .badge svg.ic { width: 13px; height: 13px; }
+  .pl-actions { display: flex; align-items: center; gap: 2px; padding: 4px 12px 14px; }
+  .pl-actions .icon-btn { width: 42px; height: 42px; }
+  .pl-actions .icon-btn.on { color: var(--accent); }
+  .pl-actions .spacer { flex: 1; }
+  .play-big { width: 58px; height: 58px; border-radius: 50%; background: var(--accent); color: var(--accent-text);
+    display: grid; place-items: center; box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 45%, transparent);
+    transition: transform .15s var(--ease); }
+  .play-big svg.ic { width: 26px; height: 26px; }
+  .play-big:active { transform: scale(.92); }
+  .play-big:disabled { opacity: .35; box-shadow: none; }
+  .pl-empty { text-align: center; padding: 28px 24px 10px; }
+  .pl-empty h3 { margin: 0 0 6px; font-size: 19px; }
+  .pl-empty p { margin: 0 0 18px; color: var(--hint); font-size: 14px; }
+  .pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--text); color: var(--bg);
+    font-weight: 700; padding: 12px 22px; border-radius: 999px; transition: transform .15s var(--ease); }
+  .pill:active { transform: scale(.96); }
+  .pill.accent { background: var(--accent); color: var(--accent-text); }
+  .pill.ghost { background: transparent; color: var(--text); border: 1.5px solid color-mix(in srgb, var(--hint) 55%, transparent); }
+  .pill.wide { display: flex; width: 100%; margin-top: 14px; padding: 15px; font-size: 16px; }
+
+  /* ---------- profil ---------- */
+  .p-banner { height: 130px; margin: 0 0 -60px; background: linear-gradient(135deg, var(--accent), #b05cff 60%, #ff6a88);
+    opacity: .9; }
+  .p-head { text-align: center; padding: 0 16px 18px; }
+  .avatar { width: 104px; height: 104px; border-radius: 50%; margin: 0 auto 12px; font-size: 42px;
+    border: 4px solid var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .p-head h2 { margin: 0; font-size: 23px; font-weight: 800; }
+  .p-head .sub { color: var(--hint); margin-top: 2px; font-size: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 12px 22px; }
+  .stat { background: var(--card); border-radius: var(--r); padding: 14px 6px; text-align: center; }
+  .stat b { display: block; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--hint); font-size: 12px; }
+  .section-title { color: var(--hint); font-size: 12.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; margin: 0 16px 8px; }
+  .options li .flag { font-size: 22px; width: 30px; text-align: center; }
+  .options li .name { flex: 1; font-weight: 500; }
+  .options li .check { color: var(--accent); visibility: hidden; margin-right: 6px; }
+  .options li.on .check { visibility: visible; }
+  .info-row { display: flex; justify-content: space-between; padding: 12px 14px !important; cursor: default !important; }
+  .info-row span:first-child { color: var(--hint); }
+
+  /* ---------- ecrane suprapuse ---------- */
+  .screen { position: fixed; inset: 0; z-index: 25; background: var(--bg); display: flex; flex-direction: column;
+    animation: slideUp .28s var(--ease); }
+  @keyframes slideUp { from { transform: translateY(40px); opacity: 0 } }
+  .screen-bar { display: flex; align-items: center; gap: 10px; padding: 14px 16px; }
+  .screen-bar h3 { flex: 1; margin: 0; font-size: 17px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .screen-bar .txt { color: var(--accent); font-weight: 650; min-width: 72px; text-align: right; }
+  .screen-bar .txt.l { color: var(--hint); font-weight: 500; text-align: left; }
+  .screen-body { flex: 1; overflow-y: auto; padding: 0 12px 24px; }
+
+  #sCreate { justify-content: center; align-items: center; text-align: center; padding: 24px;
+    background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--accent) 38%, var(--bg)) 0%, var(--bg) 70%); }
+  #sCreate h2 { margin: 0 0 34px; font-size: 22px; font-weight: 800; }
+  #createName { width: 100%; max-width: 420px; background: transparent; border: 0; outline: 0;
+    border-bottom: 2px solid color-mix(in srgb, var(--hint) 60%, transparent); font-size: 30px; font-weight: 800;
+    text-align: center; padding: 6px 0; transition: border-color .2s; }
+  #createName:focus { border-color: var(--text); }
+  .create-public { display: flex; align-items: center; gap: 12px; margin-top: 26px; background: var(--card);
+    border-radius: 14px; padding: 12px 14px; text-align: left; width: 100%; max-width: 420px; }
+  .create-public .meta span { white-space: normal; }
+  #sCreate .btns { display: flex; gap: 12px; margin-top: 34px; }
+
+  .switch { position: relative; width: 50px; height: 30px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .switch span { position: absolute; inset: 0; border-radius: 999px; background: color-mix(in srgb, var(--hint) 40%, transparent);
+    transition: background .2s; cursor: pointer; }
+  .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+    background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: transform .22s var(--ease); }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(20px); }
+
+  .import-hero { width: 88px; height: 88px; margin: 18px auto 14px; border-radius: 26px; display: grid; place-items: center;
+    color: #fff; background: linear-gradient(135deg, #1db954, #6c5cff 55%, #fa2d48); box-shadow: 0 14px 34px rgba(108,92,255,.35); }
+  .import-hero svg.ic { width: 40px; height: 40px; }
+  .import-sub { text-align: center; color: var(--hint); margin: 0 8px 16px; font-size: 14.5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; }
+  .chip { padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
+
+  .edit-fields { display: grid; gap: 8px; margin-bottom: 14px; }
+  .edit-fields label { font-size: 12.5px; color: var(--hint); font-weight: 600; margin: 6px 4px 0; text-transform: uppercase; letter-spacing: .5px; }
+  .edit-fields input, .edit-fields textarea { background: var(--card); border: 0; outline: 0; border-radius: 14px;
+    padding: 13px 14px; resize: none; }
+  .edit-fields input { font-size: 18px; font-weight: 700; }
+  .vis-row { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 18px; }
+  .vis-row .meta span { white-space: normal; }
+  .vis-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); color: var(--hint); flex: none; }
+  .vis-ic.pub { background: var(--accent-soft); color: var(--accent); }
+  .order { display: flex; gap: 0; }
+  .order .icon-btn { width: 34px; height: 34px; }
+  .order .icon-btn:disabled { opacity: .25; }
+  .order .rm { color: var(--danger); }
+
+  /* ---------- foaie de jos ---------- */
+  .backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.5); animation: fade .2s ease;
+    backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+  @keyframes fade { from { opacity: 0 } }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: var(--card);
+    border-radius: 22px 22px 0 0; padding: 8px 0 calc(14px + var(--safe-b)); max-height: 82vh; overflow-y: auto;
+    animation: sheetUp .3s var(--ease); box-shadow: 0 -10px 40px rgba(0,0,0,.3); }
+  @keyframes sheetUp { from { transform: translateY(100%) } }
+  .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--sep); margin: 2px auto 10px; }
+  .sheet .s-head { display: flex; align-items: center; gap: 12px; padding: 4px 18px 14px; border-bottom: 1px solid var(--sep); margin-bottom: 4px; }
+  .sheet .s-title { padding: 4px 18px 10px; font-weight: 800; font-size: 18px; }
+  .sheet .item { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 18px; text-align: left; font-size: 16px; font-weight: 500; }
+  .sheet .item:active { background: var(--soft); }
+  .sheet .item .ii { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--soft); flex: none; }
+  .sheet .item .ii svg.ic { width: 19px; height: 19px; }
+  .sheet .item.danger { color: var(--danger); }
+  .sheet .item .cover { width: 44px; height: 44px; }
+  .sheet .item .tick { margin-left: auto; color: var(--accent); }
+
+  /* ---------- sunet ---------- */
+  .sound { padding: 0 18px 8px; }
+  .sound h4 { margin: 18px 0 10px; font-size: 13px; color: var(--hint); text-transform: uppercase; letter-spacing: .6px; display: flex; justify-content: space-between; }
+  .sound h4 button { color: var(--accent); text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 13.5px; }
+  .presets { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .presets::-webkit-scrollbar { display: none; }
+  .presets button { flex: none; padding: 8px 14px; border-radius: 999px; background: var(--soft); font-weight: 600; font-size: 14px;
+    transition: all .2s var(--ease); }
+  .presets button.on { background: var(--accent); color: var(--accent-text); }
+  .eq-bands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .band { background: var(--soft); border-radius: 14px; padding: 12px 8px 10px; text-align: center; }
+  .band input { -webkit-appearance: slider-vertical; writing-mode: vertical-lr; direction: rtl; width: 28px; height: 120px; accent-color: var(--accent); }
+  .band b { display: block; font-size: 13px; margin-top: 6px; }
+  .band span { color: var(--hint); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .vol-row { display: flex; align-items: center; gap: 12px; color: var(--hint); }
+  .vol-row input { flex: 1; }
+
+  input[type=range].slider { -webkit-appearance: none; appearance: none; height: 5px; border-radius: 3px; outline: 0; margin: 0;
+    background: linear-gradient(to right, var(--fill, var(--accent)) var(--p, 0%), color-mix(in srgb, var(--hint) 30%, transparent) var(--p, 0%)); }
+  input[type=range].slider::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%; background: var(--text);
+    box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  input[type=range].slider::-moz-range-thumb { width: 15px; height: 15px; border: 0; border-radius: 50%; background: var(--text); }
+
+  /* ---------- player mic ---------- */
+  #mini { position: fixed; left: 8px; right: 8px; bottom: calc(var(--tabbar) + var(--safe-b) + 6px); z-index: 12;
+    background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.3); overflow: hidden;
+    transform: translateY(170%); transition: transform .35s var(--ease); }
+  #mini.show { transform: none; }
+  #mini .row { display: flex; align-items: center; gap: 10px; padding: 8px 8px 9px 8px; cursor: pointer; }
+  #mini .cover { width: 44px; height: 44px; border-radius: 10px; }
+  #mini .icon-btn { color: var(--text); }
+  #mini .bar { height: 3px; background: color-mix(in srgb, var(--hint) 22%, transparent); }
+  #mini .bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+
+  /* ---------- player mare ---------- */
+  #np { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; overflow: hidden;
+    background: var(--bg); transform: translateY(100%); transition: transform .38s var(--ease), visibility .38s; visibility: hidden; }
+  #np.open { transform: none; visibility: visible; }
+  #np .np-bg { position: absolute; inset: -60px; z-index: 0; filter: blur(60px) saturate(1.5); opacity: .6; transform: scale(1.2); }
+  #np .np-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 0%, var(--bg) 85%); }
+  #np > * { position: relative; z-index: 1; }
+  #np > .np-bg { position: absolute; z-index: 0; }
+  .np-top { display: flex; align-items: center; padding: 12px 10px 0; }
+  .np-top .ctx { flex: 1; text-align: center; min-width: 0; }
+  .np-top .ctx small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--hint); }
+  .np-top .ctx b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np-body { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 26px calc(18px + var(--safe-b)); gap: 4px; }
+  .np-cover { width: min(80vw, 46vh, 360px); aspect-ratio: 1; height: auto; margin: 0 auto 26px; border-radius: 18px; font-size: 90px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.45); transition: transform .4s var(--ease); }
+  #np.paused .np-cover { transform: scale(.9); }
+  .np-title { display: flex; align-items: center; gap: 10px; }
+  .np-title .meta b { font-size: 22px; font-weight: 800; }
+  .np-title .meta span { font-size: 16px; }
+  .np-seek { margin-top: 18px; }
+  .np-seek input { width: 100%; }
+  .np-times { display: flex; justify-content: space-between; font-size: 12px; color: var(--hint); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .np-ctrls { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 18px; }
+  .np-ctrls .icon-btn { color: var(--text); width: 48px; height: 48px; }
+  .np-ctrls .icon-btn svg.ic { width: 28px; height: 28px; }
+  .np-ctrls .icon-btn.small svg.ic { width: 22px; height: 22px; }
+  .np-ctrls .icon-btn.small { color: var(--hint); position: relative; }
+  .np-ctrls .icon-btn.small.on { color: var(--accent); }
+  .np-ctrls .icon-btn.small .one { position: absolute; top: 9px; right: 7px; font-size: 9px; font-weight: 800; color: var(--accent); }
+  .np-play { width: 72px; height: 72px; border-radius: 50%; background: var(--text); color: var(--bg); display: grid; place-items: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,.3); transition: transform .15s var(--ease); }
+  .np-play svg.ic { width: 32px; height: 32px; }
+  .np-play:active { transform: scale(.92); }
+  .np-tools { display: flex; justify-content: space-around; margin-top: 18px; }
+  .np-tools button { display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--hint); font-size: 11.5px; font-weight: 600; }
+  .np-tools button .ii { width: 46px; height: 46px; border-radius: 15px; background: var(--soft); display: grid; place-items: center; color: var(--text); }
+  .np-tools button.on .ii { background: var(--accent-soft); color: var(--accent); }
+
+  /* ---------- bara de jos ---------- */
+  nav#tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 13; height: calc(var(--tabbar) + var(--safe-b));
+    padding-bottom: var(--safe-b); display: flex; background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-top: 1px solid var(--sep); }
+  nav#tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; font-size: 11px; font-weight: 600; color: var(--hint); transition: color .2s; }
+  nav#tabs button .pip { width: 54px; height: 30px; border-radius: 999px; display: grid; place-items: center; transition: background .25s var(--ease); }
+  nav#tabs button.on { color: var(--text); }
+  nav#tabs button.on .pip { background: var(--accent-soft); color: var(--accent); }
+
+  /* ---------- alegerea limbii ---------- */
+  #langPick { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; text-align: center; background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--accent) 35%, var(--bg)), var(--bg) 70%); }
+  #langPick .logo { width: 92px; height: 92px; border-radius: 28px; display: grid; place-items: center; margin-bottom: 18px; color: #fff;
+    background: linear-gradient(135deg, var(--accent), #b05cff); box-shadow: 0 16px 40px rgba(0,0,0,.3); }
+  #langPick .logo svg.ic { width: 44px; height: 44px; }
+  #langPick h2 { margin: 0 0 6px; font-size: 21px; font-weight: 800; }
+  #langPick p { margin: 0 0 26px; color: var(--hint); font-size: 14px; }
+  #langPick .choices { width: 100%; max-width: 320px; display: grid; gap: 10px; }
+  #langPick .choices button { background: var(--card); border-radius: var(--r); padding: 15px 18px; font-size: 17px; font-weight: 650;
+    display: flex; align-items: center; gap: 12px; transition: transform .15s var(--ease); }
+  #langPick .choices button:active { transform: scale(.97); }
+  #langPick .choices .flag { font-size: 24px; }
+
+  /* ---------- favorite ---------- */
+  .filters { display: flex; gap: 8px; margin-top: 12px; }
+  .filters button { padding: 7px 14px; border-radius: 999px; background: var(--card); font-weight: 600; font-size: 14px;
+    color: var(--hint); display: flex; align-items: center; gap: 6px; transition: all .2s var(--ease); }
+  .filters button svg.ic { width: 15px; height: 15px; }
+  .filters button.on { background: var(--accent); color: var(--accent-text); }
+  .icon-btn.liked, .np-title .icon-btn.liked { color: #ff4d6d !important; }
+  .icon-btn.liked svg.ic { animation: pop .35s var(--ease); }
+  @keyframes pop { 50% { transform: scale(1.3) } }
+  .plays { color: var(--hint); font-size: 12.5px; font-variant-numeric: tabular-nums; margin-right: 4px; flex: none;
+    display: flex; align-items: center; gap: 3px; }
+  .plays svg.ic { width: 13px; height: 13px; }
+
+  /* ---------- culoarea copertei (setată din JS: --np-c fundal, --np-a accent) ---------- */
+  #np { background: linear-gradient(180deg, var(--np-c, var(--bg)) 0%, var(--bg) 82%); }
+  #np input[type=range].slider, #mini .bar i { --fill: var(--np-a, var(--accent)); }
+  #mini .bar i { background: var(--np-a, var(--accent)); }
+  #np .np-ctrls .icon-btn.small.on, #np .np-tools button.on .ii { color: var(--np-a, var(--accent)); }
+  #mini { background: color-mix(in srgb, var(--np-c, var(--card)) 38%, color-mix(in srgb, var(--card) 92%, transparent)); }
+
+  /* ---------- gesturi ---------- */
+  #mini .row { touch-action: pan-y; transition: transform .25s var(--ease), opacity .25s; }
+  #mini .row.swiping, ul.rows li.swiping { transition: none; }
+  ul.rows li.swipeable { touch-action: pan-y; transition: transform .25s var(--ease), background .2s; }
+  ul.rows li.swiping { background: var(--accent-soft); }
+  ul.rows li.swipe-ok { background: var(--accent-soft); }
+  #np .np-top, #np .np-cover, #np .np-title .meta { touch-action: none; }
+  #np.dragging { transition: none; }
+
+  /* ---------- schelete de încărcare ---------- */
+  .shim { position: relative; overflow: hidden; background: var(--soft); border-radius: 10px; }
+  .shim::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--hint) 20%, transparent) 50%, transparent 100%);
+    background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+  .skel-card .shim.sq { aspect-ratio: 1; border-radius: 14px; }
+  .skel-card .shim.l1 { height: 13px; width: 75%; margin-top: 10px; border-radius: 6px; }
+  .skel-card .shim.l2 { height: 10px; width: 45%; margin-top: 7px; border-radius: 5px; }
+  .skel-pill { display: inline-block; width: 74px; height: 11px; border-radius: 6px; vertical-align: middle; }
+
+  /* ---------- ecran complet Telegram: nu intrăm sub butoanele Telegram ---------- */
+  header { padding-top: calc(16px + var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); }
+  #np .np-top, #lyr .np-top { padding-top: calc(12px + var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
+
+  /* ---------- importuri în curs (actualizări live) ---------- */
+  .imp-card { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: var(--r);
+    padding: 12px 14px; margin-bottom: 10px; cursor: pointer; animation: drop .25s var(--ease); }
+  .imp-card .qi { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #fff; flex: none;
+    background: linear-gradient(135deg, #1db954, #0ea5e9); }
+  .imp-card .meta span { font-variant-numeric: tabular-nums; }
+  .imp-bar { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--hint) 22%, transparent); margin-top: 7px; overflow: hidden; }
+  .imp-bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .4s var(--ease); }
+
+  /* ---------- coada („Urmează”) ---------- */
+  .q-head { padding: 10px 18px 6px; color: var(--hint); font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px;
+    display: flex; justify-content: space-between; align-items: center; }
+  .q-head span:last-child { text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .sheet ul.rows { background: transparent; border-radius: 0; }
+  .q-list li { user-select: none; -webkit-user-select: none; }
+  .q-list .grip { touch-action: none; cursor: grab; }
+  .q-list li.dragging { background: var(--soft); box-shadow: 0 8px 24px rgba(0,0,0,.25); z-index: 2; }
+  .q-list li.dragging .grip { cursor: grabbing; color: var(--accent); }
+  .q-empty { text-align: center; color: var(--hint); padding: 18px; font-size: 14px; }
+  #npSleep.on .ii { background: var(--accent-soft); color: var(--accent); }
+  #npSleepLbl { font-variant-numeric: tabular-nums; }
+
+  /* ---------- versuri ---------- */
+  #lyr { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; background: var(--bg);
+    transform: translateY(100%); visibility: hidden; transition: transform .35s var(--ease), visibility .35s; overflow: hidden; }
+  #lyr.open { transform: none; visibility: visible; }
+  #lyr .np-bg { opacity: .45; }
+  #lyr > * { position: relative; z-index: 1; }
+  #lyr > .np-bg { position: absolute; z-index: 0; }
+  #lyrBody { flex: 1; overflow-y: auto; padding: 12vh 26px 40vh; scroll-behavior: smooth; }
+  #lyrBody p { margin: 0 0 18px; font-size: 24px; font-weight: 800; line-height: 1.3; letter-spacing: -.3px;
+    color: color-mix(in srgb, var(--text) 38%, transparent); transition: color .3s, transform .3s var(--ease);
+    transform-origin: left center; cursor: pointer; }
+  #lyrBody p.on { color: var(--text); transform: scale(1.03); }
+  #lyrBody p.gap { min-height: 10px; }
+  #lyrBody pre { white-space: pre-wrap; font: 600 18px/1.6 inherit; margin: 0; color: var(--text); }
+  #lyrBody .msg { text-align: center; color: var(--hint); padding-top: 18vh; font-size: 15px; }
+
+  #toast { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -160%); z-index: 80;
+    background: color-mix(in srgb, #111 90%, transparent); color: #fff; padding: 11px 18px; border-radius: 14px; font-size: 14px; font-weight: 500;
+    max-width: calc(100% - 32px); transition: transform .3s var(--ease); text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.3);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  #toast.show { transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+
+<!-- ======================= Melodii ======================= -->
+<div id="vSongs" class="view">
+  <header>
+    <div class="top">
+      <h1><span data-i="tab_songs"></span><small id="count"></small></h1>
+      <button class="round" id="randomBtn" data-ic="dice"></button>
+      <button class="round" id="addBtn" data-ic="plus"></button>
+    </div>
+    <form class="field" id="addBox" autocomplete="off">
+      <i data-ic="link" class="ic-sm"></i>
+      <input id="addInput" type="url" inputmode="url" data-ph="add_ph">
+      <button type="submit" class="go" data-i="add_btn"></button>
+    </form>
+    <div class="field" id="searchBox">
+      <i data-ic="search" class="ic-sm"></i>
+      <input id="search" type="search" data-ph="search_ph" autocomplete="off">
+      <button class="clear ic-sm" id="clearSearch" data-ic="x" type="button"></button>
+    </div>
+    <div class="filters" id="songFilter">
+      <button data-filter="all" class="on"><i data-ic="music"></i><span data-i="filter_all"></span></button>
+      <button data-filter="favorites"><i data-ic="heart"></i><span data-i="favorites"></span></button>
+    </div>
+  </header>
+  <main>
+    <div id="topBox" hidden>
+      <div class="sec-title"><span data-i="most_played"></span></div>
+      <ul class="rows" id="topList"></ul>
+      <div class="sec-title" data-i="recently_added"></div>
+    </div>
+    <div class="sec-title" id="libHead" hidden data-i="in_library"></div>
+    <ul class="rows" id="list"></ul>
+    <div class="empty" id="empty" hidden></div>
+    <div id="onlineBox" hidden>
+      <div class="sec-title"><span data-i="all_songs"></span><span class="spin" id="onlineSpin"></span></div>
+      <ul class="rows" id="onlineList"></ul>
+    </div>
+  </main>
+</div>
+
+<!-- ======================= Playlisturi ======================= -->
+<div id="vPlaylists" class="view" hidden>
+  <header>
+    <div class="top"><h1 data-i="tab_playlists"></h1></div>
+    <div class="segment" id="plSegment">
+      <button data-scope="mine" class="on"><i data-ic="user"></i><span data-i="mine"></span></button>
+      <button data-scope="public"><i data-ic="globe"></i><span data-i="public_tab"></span></button>
+    </div>
+  </header>
+  <main>
+    <div id="plMine">
+      <div class="quick">
+        <button id="createBtn">
+          <div class="qi" style="background:linear-gradient(135deg,var(--accent),#b05cff)" data-ic="plus"></div>
+          <b data-i="create_pl"></b><span data-i="create_sub"></span>
+        </button>
+        <button id="importBtn">
+          <div class="qi" style="background:linear-gradient(135deg,#1db954,#0ea5e9)" data-ic="download"></div>
+          <b data-i="import_pl"></b><span>Spotify · Yandex · Apple</span>
+        </button>
+      </div>
+      <div id="importCards"></div>
+      <div class="grid-cards" id="plGrid"></div>
+      <div class="empty" id="plEmpty" hidden></div>
+    </div>
+    <div id="plPublic" hidden>
+      <div class="hint-box"><i data-ic="globe"></i><span data-i="public_hint"></span></div>
+      <div class="grid-cards" id="pubGrid"></div>
+      <div class="empty" id="pubEmpty" hidden></div>
+    </div>
+  </main>
+</div>
+
+<!-- ======================= Detaliu playlist ======================= -->
+<div id="vPlaylist" class="view" hidden>
+  <div class="hero" id="plHero"></div>
+  <div class="pl-actions">
+    <button class="icon-btn" id="plVisBtn"></button>
+    <button class="icon-btn" id="plAddBtn" data-ic="listPlus"></button>
+    <button class="icon-btn" id="plEditBtn" data-ic="edit"></button>
+    <button class="icon-btn" id="plCopyBtn" data-ic="copy"></button>
+    <button class="icon-btn" id="plShareBtn" data-ic="share"></button>
+    <button class="icon-btn" id="plMoreBtn" data-ic="more"></button>
+    <span class="spacer"></span>
+    <button class="icon-btn" id="plShuffleBtn" data-ic="shuffle"></button>
+    <button class="play-big" id="plPlayBtn" data-ic="play"></button>
+  </div>
+  <main>
+    <ul class="rows" id="plSongs"></ul>
+    <div class="pl-empty" id="plSongsEmpty" hidden>
+      <h3 data-i="pl_empty_title"></h3>
+      <p data-i="pl_empty_sub"></p>
+      <button class="pill" id="plEmptyAdd"><i data-ic="listPlus"></i><span data-i="add_to_this"></span></button>
+    </div>
+  </main>
+</div>
+
+<!-- ======================= Profil ======================= -->
+<div id="vProfile" class="view" hidden>
+  <div class="p-banner"></div>
+  <div class="p-head">
+    <div class="cover avatar" id="pAvatar"></div>
+    <h2 id="pName"></h2>
+    <div class="sub" id="pUser"></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="sAdded">–</b><span data-i="p_added"></span></div>
+    <div class="stat"><b id="sPlaylists">–</b><span data-i="p_playlists"></span></div>
+    <div class="stat"><b id="sSince">–</b><span data-i="p_since"></span></div>
+  </div>
+  <main>
+    <div class="section-title" data-i="p_lang" style="margin-left:4px"></div>
+    <ul class="rows options" id="langOptions"></ul>
+    <div class="section-title" data-i="p_account" style="margin:22px 4px 8px"></div>
+    <ul class="rows">
+      <li class="info-row"><span>Telegram ID</span><span id="pId"></span></li>
+      <li class="info-row"><span data-i="p_total"></span><span id="sTotal"></span></li>
+    </ul>
+    <ul class="rows options" id="homeRow" hidden style="margin-top:14px">
+      <li id="homeBtn"><span class="flag" data-ic="home"></span><span class="name" id="homeLbl" data-i="home_screen"></span></li>
+    </ul>
+  </main>
+</div>
+
+<!-- ======================= Creare playlist ======================= -->
+<div class="screen" id="sCreate" hidden>
+  <h2 data-i="name_pl"></h2>
+  <input id="createName" maxlength="100" autocomplete="off">
+  <label class="create-public">
+    <div class="vis-ic" id="createVisIc"></div>
+    <div class="meta"><b data-i="public"></b><span data-i="public_switch_hint"></span></div>
+    <span class="switch"><input type="checkbox" id="createPublic"><span></span></span>
+  </label>
+  <div class="btns">
+    <button class="pill ghost" id="createCancel" data-i="cancel"></button>
+    <button class="pill accent" id="createOk" data-i="create"></button>
+  </div>
+</div>
+
+<!-- ======================= Import ======================= -->
+<div class="screen" id="sImport" hidden>
+  <div class="screen-bar">
+    <button class="txt l" id="importCancel" data-i="cancel"></button>
+    <h3 data-i="import_title"></h3>
+    <span class="txt"></span>
+  </div>
+  <div class="screen-body">
+    <div class="import-hero" data-ic="download"></div>
+    <p class="import-sub" data-i="import_sub"></p>
+    <div class="chips">
+      <span class="chip" style="--c:#1db954">Spotify</span>
+      <span class="chip" style="--c:#fa2d48">Apple Music</span>
+      <span class="chip" style="--c:#ffcc00">Yandex Music</span>
+      <span class="chip" style="--c:#a238ff">Deezer</span>
+      <span class="chip" style="--c:#ff0000">YouTube Music</span>
+      <span class="chip" style="--c:#ff5500">SoundCloud</span>
+    </div>
+    <form class="field" id="importForm" autocomplete="off" style="margin-top:22px">
+      <i data-ic="link" class="ic-sm"></i>
+      <input id="importUrl" type="url" inputmode="url" placeholder="https://open.spotify.com/playlist/…">
+    </form>
+    <button class="pill accent wide" id="importOk"><i data-ic="download"></i><span data-i="import_btn"></span></button>
+  </div>
+</div>
+
+<!-- ======================= Adaugă în playlist ======================= -->
+<div class="screen" id="sAdd" hidden>
+  <div class="screen-bar">
+    <span class="txt l"></span>
+    <h3 id="addTitle"></h3>
+    <button class="txt" id="addDone" data-i="done"></button>
+  </div>
+  <div class="screen-body">
+    <div class="field" style="margin:0 0 12px">
+      <i data-ic="search" class="ic-sm"></i>
+      <input id="addSearch" type="search" data-ph="search_ph" autocomplete="off">
+    </div>
+    <div class="sec-title" id="addLibHead" hidden data-i="in_library"></div>
+    <ul class="rows" id="addList"></ul>
+    <div class="empty" id="addEmpty" hidden></div>
+    <div id="addOnlineBox" hidden>
+      <div class="sec-title"><span data-i="all_songs"></span><span class="spin" id="addOnlineSpin"></span></div>
+      <ul class="rows" id="addOnlineList"></ul>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= Editare playlist ======================= -->
+<div class="screen" id="sEdit" hidden>
+  <div class="screen-bar">
+    <button class="txt l" id="editCancel" data-i="cancel"></button>
+    <h3 data-i="edit_pl"></h3>
+    <button class="txt" id="editSave" data-i="save"></button>
+  </div>
+  <div class="screen-body">
+    <div class="edit-fields">
+      <label data-i="name"></label>
+      <input id="editName" maxlength="100">
+      <label data-i="description"></label>
+      <textarea id="editDesc" rows="3" maxlength="300" data-ph="desc_ph"></textarea>
+    </div>
+    <label class="vis-row">
+      <div class="vis-ic" id="editVisIc"></div>
+      <div class="meta"><b data-i="public"></b><span data-i="public_switch_hint"></span></div>
+      <span class="switch"><input type="checkbox" id="editPublic"><span></span></span>
+    </label>
+    <label class="vis-row" id="editSyncRow" hidden>
+      <div class="vis-ic pub" data-ic="sync"></div>
+      <div class="meta"><b data-i="sync_title"></b><span id="editSyncHint"></span></div>
+      <span class="switch"><input type="checkbox" id="editSync"><span></span></span>
+    </label>
+    <ul class="rows" id="editList"></ul>
+  </div>
+</div>
+
+<!-- ======================= Player mare ======================= -->
+<div id="np" class="paused">
+  <div class="np-bg" id="npBg"></div>
+  <div class="np-top">
+    <button class="icon-btn" id="npClose" data-ic="chevronDown" style="color:var(--text)"></button>
+    <div class="ctx"><small data-i="playing_from"></small><b id="npCtx"></b></div>
+    <button class="icon-btn" id="npFull" data-ic="maximize" style="color:var(--text)" hidden></button>
+    <button class="icon-btn" id="npMore" data-ic="more" style="color:var(--text)"></button>
+  </div>
+  <div class="np-body">
+    <div class="cover np-cover" id="npCover"></div>
+    <div class="np-title">
+      <div class="meta"><b id="npTitle"></b><span id="npArtist"></span></div>
+      <button class="icon-btn" id="npLike" data-ic="heart" style="color:var(--text)"></button>
+      <button class="icon-btn" id="npAddPl" data-ic="listPlus" style="color:var(--text)"></button>
+    </div>
+    <div class="np-seek">
+      <input type="range" class="slider" id="npSeek" min="0" max="1000" value="0">
+      <div class="np-times"><span id="npCur">0:00</span><span id="npDur">0:00</span></div>
+    </div>
+    <div class="np-ctrls">
+      <button class="icon-btn small" id="npShuffle" data-ic="shuffle"></button>
+      <button class="icon-btn" id="npPrev" data-ic="skipBack"></button>
+      <button class="np-play" id="npPlay" data-ic="play"></button>
+      <button class="icon-btn" id="npNext" data-ic="skipForward"></button>
+      <button class="icon-btn small" id="npRepeat"><i data-ic="repeat"></i><span class="one" hidden>1</span></button>
+    </div>
+    <div class="vol-row">
+      <button class="icon-btn" id="npMute" data-ic="volume1"></button>
+      <input type="range" class="slider" id="npVol" min="0" max="100" value="100">
+      <i data-ic="volume2"></i>
+    </div>
+    <div class="np-tools">
+      <button id="npLyrics"><span class="ii" data-ic="lyrics"></span><span data-i="lyrics"></span></button>
+      <button id="npSound"><span class="ii" data-ic="sliders"></span><span data-i="sound"></span></button>
+      <button id="npQueue"><span class="ii" data-ic="queue"></span><span data-i="up_next"></span></button>
+      <button id="npSleep"><span class="ii" data-ic="moon"></span><span id="npSleepLbl" data-i="sleep"></span></button>
+      <button id="npSend"><span class="ii" data-ic="send"></span><span data-i="to_chat"></span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= Versuri ======================= -->
+<div id="lyr">
+  <div class="np-bg" id="lyrBg"></div>
+  <div class="np-top">
+    <button class="icon-btn" id="lyrClose" data-ic="chevronDown" style="color:var(--text)"></button>
+    <div class="ctx"><small data-i="lyrics"></small><b id="lyrTitle"></b></div>
+    <button class="icon-btn" id="lyrPlay" data-ic="play" style="color:var(--text)"></button>
+  </div>
+  <div id="lyrBody"></div>
+</div>
+
+<!-- ======================= Player mic ======================= -->
+<div id="mini">
+  <div class="row" id="miniOpen">
+    <div class="cover" id="miniCover"></div>
+    <div class="meta"><b id="miniTitle"></b><span id="miniArtist"></span></div>
+    <button class="icon-btn" id="miniPlay" data-ic="play"></button>
+    <button class="icon-btn" id="miniNext" data-ic="skipForward"></button>
+  </div>
+  <div class="bar"><i id="miniBar"></i></div>
+</div>
+
+<nav id="tabs">
+  <button data-tab="songs" class="on"><span class="pip" data-ic="music"></span><span data-i="tab_songs"></span></button>
+  <button data-tab="playlists"><span class="pip" data-ic="library"></span><span data-i="tab_playlists"></span></button>
+  <button data-tab="profile"><span class="pip" data-ic="user"></span><span data-i="tab_profile"></span></button>
+</nav>
+
+<div id="langPick" hidden>
+  <div class="logo" data-ic="music"></div>
+  <h2>Alege limba · Choose language · Выберите язык</h2>
+  <p>Poți schimba oricând din profil · You can change it later · Можно поменять в профиле</p>
+  <div class="choices" id="langChoices"></div>
+</div>
+
+<div id="sheetRoot"></div>
+<div id="toast"></div>
+<audio id="audio" preload="none"></audio>
+<audio id="audio2" preload="none"></audio>
+
+<script>
+// ================================================================ iconițe (SVG, stil linie)
+const ICONS = {
+  play: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor" stroke="none"/>',
+  pause: '<rect x="6" y="4" width="4.2" height="16" rx="1.3" fill="currentColor" stroke="none"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.3" fill="currentColor" stroke="none"/>',
+  skipBack: '<path d="M18.5 5.2v13.6a.9.9 0 0 1-1.4.75L8 13.1a1.3 1.3 0 0 1 0-2.2l9.1-6.45a.9.9 0 0 1 1.4.75z" fill="currentColor" stroke="none"/><rect x="4.5" y="4.5" width="2.4" height="15" rx="1.2" fill="currentColor" stroke="none"/>',
+  skipForward: '<path d="M5.5 5.2v13.6a.9.9 0 0 0 1.4.75L16 13.1a1.3 1.3 0 0 0 0-2.2L6.9 4.45a.9.9 0 0 0-1.4.75z" fill="currentColor" stroke="none"/><rect x="17.1" y="4.5" width="2.4" height="15" rx="1.2" fill="currentColor" stroke="none"/>',
+  shuffle: '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/>',
+  repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  more: '<circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  library: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  globe: '<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14.5 14.5 0 0 1 0 19a14.5 14.5 0 0 1 0-19"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  volume1: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>',
+  volume2: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>',
+  volumeX: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  chevronUp: '<path d="m18 15-6-6-6 6"/>',
+  listPlus: '<path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="M18 9v6"/><path d="M21 12h-6"/>',
+  minus: '<circle cx="12" cy="12" r="9.5"/><path d="M8 12h8"/>',
+  copy: '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/>',
+  dice: '<rect x="3" y="3" width="18" height="18" rx="4.5"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/>',
+  note: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  heart: '<path d="M12 20.5s-7.5-4.6-9.3-9.4C1.4 7.6 3.6 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.6 0 5.8 3.6 4.5 7.1-1.8 4.8-9.3 9.4-9.3 9.4z"/>',
+  heartFill: '<path d="M12 20.5s-7.5-4.6-9.3-9.4C1.4 7.6 3.6 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.6 0 5.8 3.6 4.5 7.1-1.8 4.8-9.3 9.4-9.3 9.4z" fill="currentColor"/>',
+  lyrics: '<path d="M4 6h11M4 10h11M4 14h7"/><path d="M19 17V5l3 1.5"/><circle cx="17" cy="17.5" r="2.5"/>',
+  radio: '<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4"/><path d="M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/>',
+  sync: '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+  maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  minimize: '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>',
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>',
+  queue: '<path d="M3 6h13M3 12h13M3 18h8"/><path d="M17 15v6l5-3z" fill="currentColor"/>',
+  playNext: '<path d="M3 6h11M3 12h7M3 18h7"/><path d="M14 11v8l6-4z" fill="currentColor"/>',
+  queueAdd: '<path d="M3 6h12M3 12h12M3 18h7"/><path d="M18 14v7M14.5 17.5h7"/>',
+  grip: '<circle cx="9" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.4" fill="currentColor" stroke="none"/>',
+  moon: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/>',
+  flame: '<path d="M12 22c4 0 7-2.8 7-6.8 0-4.4-3.6-6.6-4.6-10.7-2.6 1.7-3.6 4-3.4 6.4-1.4-.6-2.4-1.9-2.6-3.4C6.6 9.6 5 12.2 5 15.2 5 19.2 8 22 12 22z"/>',
+};
+function icon(name) {
+  return `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ""}</svg>`;
+}
+function setIcon(el, name) { el.innerHTML = icon(name); }
+function renderIcons(root = document) {
+  for (const el of root.querySelectorAll("[data-ic]")) {
+    if (!el.querySelector("svg")) el.insertAdjacentHTML("afterbegin", icon(el.dataset.ic));
+  }
+}
+
+// ================================================================ traduceri
+const LANGS = { ro: ["🇷🇴", "Română"], en: ["🇬🇧", "English"], ru: ["🇷🇺", "Русский"] };
+const ruPlural = (n, one, few, many) => {
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return n + " " + one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return n + " " + few;
+  return n + " " + many;
+};
+const roPlural = (n, one, many) => n === 1 ? "1 " + one
+  : (n > 0 && (n % 100 >= 20 || n % 100 === 0) ? n + " de " + many : n + " " + many);
+
+const I18N = {
+  ro: {
+    title: "Muzică", loading: "Se încarcă…",
+    tab_songs: "Melodii", tab_playlists: "Playlisturi", tab_profile: "Profil",
+    add_ph: "Lipește un link YouTube / SoundCloud…", add_btn: "Descarcă",
+    search_ph: "Caută melodii (merge și scris greșit)",
+    empty_search: "N-am găsit nimic asemănător.",
+    empty_lib: "Încă nu ai melodii.<br>Apasă ＋ și lipește un link.",
+    no_songs: "Încă nu ai melodii.",
+    too_big: "Melodia e prea mare ca s-o redau aici — ți-o trimit în chat.",
+    sent: "Trimisă în chat", deleted: "Ștearsă din bibliotecă",
+    delete_forbidden: "Poți șterge doar melodiile adăugate de tine.",
+    confirm_delete: "Ștergi „{t}” din bibliotecă? Dispare și din playlisturi.",
+    send_to_chat: "Trimite în chat", to_chat: "În chat", delete_song: "Șterge din bibliotecă",
+    downloading: "Se descarcă… melodia vine în chat și apare aici.",
+    open_in_tg: "Deschide aplicația din Telegram, din butonul 🎵 al botului.",
+    expired: "Sesiune expirată. Redeschide aplicația.",
+    forbidden: "Acces interzis. ID-ul tău: {id}",
+    not_found: "Nu există sau nu ai acces.", bad_link: "Lipește un link valid (http…).",
+    server_error: "Eroare de server ({s})",
+    p_added: "adăugate", p_playlists: "playlisturi", p_since: "membru din",
+    p_total: "Melodii în bibliotecă", p_lang: "Limbă", p_account: "Cont",
+    lang_saved: "Limba a fost schimbată",
+    create_pl: "Creează", create_sub: "playlist nou", name_pl: "Dă un nume playlistului",
+    default_pl: "Playlistul meu #{n}", create: "Creează", cancel: "Anulează", done: "Gata",
+    pl_empty_title: "Hai să construim playlistul", pl_empty_sub: "Alege melodii din bibliotecă.",
+    add_to_this: "Adaugă melodii", add_to_named: "Adaugă în „{t}”",
+    edit_pl: "Editează playlistul", delete_pl: "Șterge playlistul",
+    confirm_delete_pl: "Ștergi playlistul „{t}”?", pl_deleted: "Playlist șters",
+    name: "Nume", description: "Descriere", desc_ph: "Adaugă o descriere opțională",
+    save: "Salvează", saved: "Salvat",
+    add_to_pl: "Adaugă în playlist", new_pl: "Playlist nou",
+    added_to: "Adăugată în „{t}”", already_in: "E deja în „{t}”",
+    remove_from_pl: "Elimină din playlist", removed: "Eliminată din playlist",
+    no_playlists: "Încă nu ai playlisturi.<br>Creează unul sau importă din Spotify.",
+    shuffle_on: "Amestecare pornită", shuffle_off: "Amestecare oprită",
+    repeat_off: "Repetare oprită", repeat_all: "Repetă tot", repeat_one: "Repetă piesa",
+    lib_empty_add: "Biblioteca e goală. Descarcă întâi melodii din link.",
+    playlist: "Playlist", library: "Bibliotecă",
+    in_library: "În biblioteca ta", all_songs: "Toate melodiile", fetch_failed: "N-am putut descărca melodia.", fetching: "Se descarcă…",
+    import_pl: "Importă", import_title: "Importă un playlist", import_btn: "Importă",
+    import_sub: "Lipește linkul unui playlist sau album. Piesele se caută pe YouTube și se adaugă automat într-un playlist nou.",
+    import_started: "Importul a pornit — progresul îl vezi în chat.",
+    mine: "Ale mele", public_tab: "Publice", public: "Public", private: "Privat",
+    public_switch_hint: "Îl pot vedea și asculta toți utilizatorii botului",
+    public_hint: "Playlisturile publice ale prietenilor. Le poți asculta sau salva la tine.",
+    no_public: "Nimeni n-a publicat încă playlisturi.",
+    make_public: "Fă-l public", make_private: "Fă-l privat",
+    now_public: "Playlistul e public acum", now_private: "Playlistul e privat acum",
+    by: "de {name}", save_copy: "Salvează la mine", copied: "Salvat în playlisturile tale",
+    playing_from: "Redare din", sound: "Sunet", speed: "Viteză", volume: "Volum", equalizer: "Egalizator",
+    bass: "Bas", mid: "Medii", treble: "Înalte", reset: "Resetează",
+    p_normal: "Normal", p_bass: "Bas puternic", p_vocal: "Voce", p_treble: "Clar", p_soft: "Lin", p_party: "Party",
+    filter_all: "Toate", favorites: "Favorite", most_played: "Cele mai ascultate", recently_added: "Adăugate recent",
+    like: "Adaugă la favorite", unlike: "Scoate de la favorite", liked: "Adăugată la favorite", unliked: "Scoasă de la favorite",
+    fav_empty: "Încă nu ai favorite.<br>Apasă ♡ în player ca să salvezi o melodie aici.",
+    lyrics: "Versuri", lyrics_none: "N-am găsit versuri pentru melodia asta.",
+    lyrics_instrumental: "Piesă instrumentală — fără versuri.", lyrics_failed: "Nu pot lua versurile acum. Încearcă mai târziu.",
+    up_next: "Urmează", queue_title: "Coada de redare", now_playing: "Se redă acum", queue_empty: "Nu mai urmează nimic.",
+    play_next: "Redă următoarea", add_queue: "Adaugă în coadă", queued_next: "Urmează după piesa curentă", queued: "Adăugată în coadă",
+    sleep: "Somn", sleep_title: "Timer de somn", sleep_min: "{n} min", sleep_track: "La sfârșitul piesei",
+    sleep_end_short: "Final piesă", sleep_off: "Oprește timerul", sleep_set: "Muzica se oprește în {n} min",
+    sleep_set_track: "Muzica se oprește la sfârșitul piesei", sleep_cancelled: "Timer oprit",
+    crossfade: "Trecere între piese", crossfade_off: "Oprită",
+    share: "Distribuie", share_text: "Ascultă playlistul „{t}”", link_copied: "Linkul a fost copiat",
+    share_private: "Playlistul e privat. Îl fac public, ca să-l poată deschide cei care primesc linkul?",
+    home_screen: "Adaugă pe ecranul principal", home_added: "E deja pe ecranul principal", home_done: "Adăugată pe ecranul principal",
+    fullscreen_failed: "Ecranul complet nu e disponibil aici",
+    importing: "Se importă „{t}”", import_finished: "„{t}” importat: {ok} din {total} piese",
+    import_stopped_app: "Import oprit: „{t}” are {ok} piese",
+    radio: "Radio de la piesa asta", radio_name: "Radio · {t}", radio_loading: "Caut piese asemănătoare…",
+    radio_added: "Radio: {n} piese în coadă", radio_none: "N-am găsit piese asemănătoare.",
+    sync_title: "Sincronizare zilnică", sync_hint: "Piesele noi din {src} se adaugă singure, o dată pe zi",
+    songs: (n) => roPlural(n, "melodie", "melodii"),
+  },
+  en: {
+    title: "Music", loading: "Loading…",
+    tab_songs: "Songs", tab_playlists: "Playlists", tab_profile: "Profile",
+    add_ph: "Paste a YouTube / SoundCloud link…", add_btn: "Download",
+    search_ph: "Search songs (typos are fine)",
+    empty_search: "Nothing similar found.",
+    empty_lib: "No songs yet.<br>Tap ＋ and paste a link.",
+    no_songs: "No songs yet.",
+    too_big: "This song is too big to play here — sending it to the chat.",
+    sent: "Sent to chat", deleted: "Deleted from library",
+    delete_forbidden: "You can only delete songs you added yourself.",
+    confirm_delete: "Delete “{t}” from your library? It will also leave your playlists.",
+    send_to_chat: "Send to chat", to_chat: "To chat", delete_song: "Delete from library",
+    downloading: "Downloading… the song will arrive in the chat and show up here.",
+    open_in_tg: "Open the app from Telegram, using the bot's 🎵 button.",
+    expired: "Session expired. Please reopen the app.",
+    forbidden: "Access denied. Your ID: {id}",
+    not_found: "Not found or no access.", bad_link: "Paste a valid link (http…).",
+    server_error: "Server error ({s})",
+    p_added: "added", p_playlists: "playlists", p_since: "member since",
+    p_total: "Songs in library", p_lang: "Language", p_account: "Account",
+    lang_saved: "Language changed",
+    create_pl: "Create", create_sub: "new playlist", name_pl: "Give your playlist a name",
+    default_pl: "My playlist #{n}", create: "Create", cancel: "Cancel", done: "Done",
+    pl_empty_title: "Let's start building your playlist", pl_empty_sub: "Pick songs from your library.",
+    add_to_this: "Add songs", add_to_named: "Add to “{t}”",
+    edit_pl: "Edit playlist", delete_pl: "Delete playlist",
+    confirm_delete_pl: "Delete playlist “{t}”?", pl_deleted: "Playlist deleted",
+    name: "Name", description: "Description", desc_ph: "Add an optional description",
+    save: "Save", saved: "Saved",
+    add_to_pl: "Add to playlist", new_pl: "New playlist",
+    added_to: "Added to “{t}”", already_in: "Already in “{t}”",
+    remove_from_pl: "Remove from this playlist", removed: "Removed from playlist",
+    no_playlists: "No playlists yet.<br>Create one or import from Spotify.",
+    shuffle_on: "Shuffle on", shuffle_off: "Shuffle off",
+    repeat_off: "Repeat off", repeat_all: "Repeat all", repeat_one: "Repeat one",
+    lib_empty_add: "Your library is empty. Download some songs from a link first.",
+    playlist: "Playlist", library: "Library",
+    in_library: "In your library", all_songs: "All songs", fetch_failed: "Couldn't download the song.", fetching: "Downloading…",
+    import_pl: "Import", import_title: "Import a playlist", import_btn: "Import",
+    import_sub: "Paste a link to a playlist or album. Tracks are matched on YouTube and added to a new playlist automatically.",
+    import_started: "Import started — follow the progress in the chat.",
+    mine: "Mine", public_tab: "Public", public: "Public", private: "Private",
+    public_switch_hint: "Every user of the bot can see and play it",
+    public_hint: "Your friends' public playlists. Play them or save a copy.",
+    no_public: "Nobody has published a playlist yet.",
+    make_public: "Make public", make_private: "Make private",
+    now_public: "The playlist is now public", now_private: "The playlist is now private",
+    by: "by {name}", save_copy: "Save to mine", copied: "Saved to your playlists",
+    playing_from: "Playing from", sound: "Sound", speed: "Speed", volume: "Volume", equalizer: "Equalizer",
+    bass: "Bass", mid: "Mids", treble: "Treble", reset: "Reset",
+    p_normal: "Normal", p_bass: "Bass boost", p_vocal: "Vocal", p_treble: "Bright", p_soft: "Soft", p_party: "Party",
+    filter_all: "All", favorites: "Favorites", most_played: "Most played", recently_added: "Recently added",
+    like: "Add to favorites", unlike: "Remove from favorites", liked: "Added to favorites", unliked: "Removed from favorites",
+    fav_empty: "No favorites yet.<br>Tap ♡ in the player to save a song here.",
+    lyrics: "Lyrics", lyrics_none: "No lyrics found for this song.",
+    lyrics_instrumental: "Instrumental — no lyrics.", lyrics_failed: "Can't load the lyrics right now. Try again later.",
+    up_next: "Up next", queue_title: "Queue", now_playing: "Now playing", queue_empty: "Nothing else is queued.",
+    play_next: "Play next", add_queue: "Add to queue", queued_next: "Plays after the current song", queued: "Added to queue",
+    sleep: "Sleep", sleep_title: "Sleep timer", sleep_min: "{n} minutes", sleep_track: "End of song",
+    sleep_end_short: "End of song", sleep_off: "Turn off timer", sleep_set: "Music stops in {n} minutes",
+    sleep_set_track: "Music stops at the end of this song", sleep_cancelled: "Timer off",
+    crossfade: "Crossfade", crossfade_off: "Off",
+    share: "Share", share_text: "Listen to the playlist “{t}”", link_copied: "Link copied",
+    share_private: "This playlist is private. Make it public so people with the link can open it?",
+    home_screen: "Add to home screen", home_added: "Already on your home screen", home_done: "Added to home screen",
+    fullscreen_failed: "Fullscreen isn't available here",
+    importing: "Importing “{t}”", import_finished: "“{t}” imported: {ok} of {total} tracks",
+    import_stopped_app: "Import stopped: “{t}” has {ok} tracks",
+    radio: "Start radio from this song", radio_name: "Radio · {t}", radio_loading: "Finding similar songs…",
+    radio_added: "Radio: {n} songs queued", radio_none: "No similar songs found.",
+    sync_title: "Daily sync", sync_hint: "New tracks from {src} are added automatically, once a day",
+    songs: (n) => n === 1 ? "1 song" : n + " songs",
+  },
+  ru: {
+    title: "Музыка", loading: "Загрузка…",
+    tab_songs: "Песни", tab_playlists: "Плейлисты", tab_profile: "Профиль",
+    add_ph: "Вставь ссылку YouTube / SoundCloud…", add_btn: "Скачать",
+    search_ph: "Поиск песен (можно с ошибками)",
+    empty_search: "Ничего похожего не найдено.",
+    empty_lib: "Песен пока нет.<br>Нажми ＋ и вставь ссылку.",
+    no_songs: "Песен пока нет.",
+    too_big: "Песня слишком большая для воспроизведения здесь — отправляю в чат.",
+    sent: "Отправлено в чат", deleted: "Удалено из библиотеки",
+    delete_forbidden: "Удалять можно только песни, которые добавил ты.",
+    confirm_delete: "Удалить «{t}» из библиотеки? Она пропадёт и из плейлистов.",
+    send_to_chat: "Отправить в чат", to_chat: "В чат", delete_song: "Удалить из библиотеки",
+    downloading: "Скачиваю… песня придёт в чат и появится здесь.",
+    open_in_tg: "Открой приложение из Telegram — кнопкой 🎵 у бота.",
+    expired: "Сессия истекла. Открой приложение заново.",
+    forbidden: "Доступ запрещён. Твой ID: {id}",
+    not_found: "Не найдено или нет доступа.", bad_link: "Вставь корректную ссылку (http…).",
+    server_error: "Ошибка сервера ({s})",
+    p_added: "добавлено", p_playlists: "плейлистов", p_since: "с нами с",
+    p_total: "Песен в библиотеке", p_lang: "Язык", p_account: "Аккаунт",
+    lang_saved: "Язык изменён",
+    create_pl: "Создать", create_sub: "новый плейлист", name_pl: "Назови свой плейлист",
+    default_pl: "Мой плейлист №{n}", create: "Создать", cancel: "Отмена", done: "Готово",
+    pl_empty_title: "Давай наполним плейлист", pl_empty_sub: "Выбери песни из библиотеки.",
+    add_to_this: "Добавить песни", add_to_named: "Добавить в «{t}»",
+    edit_pl: "Редактировать плейлист", delete_pl: "Удалить плейлист",
+    confirm_delete_pl: "Удалить плейлист «{t}»?", pl_deleted: "Плейлист удалён",
+    name: "Название", description: "Описание", desc_ph: "Добавь описание (необязательно)",
+    save: "Сохранить", saved: "Сохранено",
+    add_to_pl: "Добавить в плейлист", new_pl: "Новый плейлист",
+    added_to: "Добавлено в «{t}»", already_in: "Уже в «{t}»",
+    remove_from_pl: "Убрать из плейлиста", removed: "Убрано из плейлиста",
+    no_playlists: "Плейлистов пока нет.<br>Создай свой или импортируй из Spotify.",
+    shuffle_on: "Перемешивание включено", shuffle_off: "Перемешивание выключено",
+    repeat_off: "Повтор выключен", repeat_all: "Повтор всех", repeat_one: "Повтор трека",
+    lib_empty_add: "Библиотека пуста. Сначала скачай песни по ссылке.",
+    playlist: "Плейлист", library: "Библиотека",
+    in_library: "В твоей библиотеке", all_songs: "Все песни", fetch_failed: "Не удалось скачать песню.", fetching: "Скачиваю…",
+    import_pl: "Импорт", import_title: "Импорт плейлиста", import_btn: "Импортировать",
+    import_sub: "Вставь ссылку на плейлист или альбом. Треки найдутся на YouTube и автоматически добавятся в новый плейлист.",
+    import_started: "Импорт запущен — прогресс видно в чате.",
+    mine: "Мои", public_tab: "Публичные", public: "Публичный", private: "Приватный",
+    public_switch_hint: "Его смогут видеть и слушать все пользователи бота",
+    public_hint: "Публичные плейлисты друзей. Слушай или сохраняй себе копию.",
+    no_public: "Пока никто не опубликовал плейлисты.",
+    make_public: "Сделать публичным", make_private: "Сделать приватным",
+    now_public: "Плейлист теперь публичный", now_private: "Плейлист теперь приватный",
+    by: "от {name}", save_copy: "Сохранить себе", copied: "Сохранено в твои плейлисты",
+    playing_from: "Играет из", sound: "Звук", speed: "Скорость", volume: "Громкость", equalizer: "Эквалайзер",
+    bass: "Басы", mid: "Средние", treble: "Высокие", reset: "Сбросить",
+    p_normal: "Обычный", p_bass: "Бас-буст", p_vocal: "Вокал", p_treble: "Чёткий", p_soft: "Мягкий", p_party: "Вечеринка",
+    filter_all: "Все", favorites: "Избранное", most_played: "Самые прослушиваемые", recently_added: "Недавно добавленные",
+    like: "В избранное", unlike: "Убрать из избранного", liked: "Добавлено в избранное", unliked: "Убрано из избранного",
+    fav_empty: "В избранном пока пусто.<br>Нажми ♡ в плеере, чтобы сохранить песню сюда.",
+    lyrics: "Текст", lyrics_none: "Не нашёл текст для этой песни.",
+    lyrics_instrumental: "Инструментал — без слов.", lyrics_failed: "Не удаётся загрузить текст. Попробуй позже.",
+    up_next: "Далее", queue_title: "Очередь", now_playing: "Сейчас играет", queue_empty: "Больше ничего нет в очереди.",
+    play_next: "Играть следующей", add_queue: "Добавить в очередь", queued_next: "Заиграет после текущей", queued: "Добавлено в очередь",
+    sleep: "Сон", sleep_title: "Таймер сна", sleep_min: "{n} минут", sleep_track: "В конце трека",
+    sleep_end_short: "Конец трека", sleep_off: "Выключить таймер", sleep_set: "Музыка остановится через {n} минут",
+    sleep_set_track: "Музыка остановится в конце трека", sleep_cancelled: "Таймер выключен",
+    crossfade: "Плавный переход", crossfade_off: "Выкл.",
+    share: "Поделиться", share_text: "Послушай плейлист «{t}»", link_copied: "Ссылка скопирована",
+    share_private: "Плейлист приватный. Сделать его публичным, чтобы его могли открыть по ссылке?",
+    home_screen: "Добавить на главный экран", home_added: "Уже на главном экране", home_done: "Добавлено на главный экран",
+    fullscreen_failed: "Полноэкранный режим здесь недоступен",
+    importing: "Импорт «{t}»", import_finished: "«{t}» импортирован: {ok} из {total} треков",
+    import_stopped_app: "Импорт остановлен: в «{t}» {ok} треков",
+    radio: "Радио по этой песне", radio_name: "Радио · {t}", radio_loading: "Ищу похожие песни…",
+    radio_added: "Радио: в очереди {n} песен", radio_none: "Похожих песен не нашлось.",
+    sync_title: "Ежедневная синхронизация", sync_hint: "Новые треки из {src} добавляются сами, раз в день",
+    songs: (n) => ruPlural(n, "песня", "песни", "песен"),
+  },
+};
+
+const tg = window.Telegram && window.Telegram.WebApp;
+const initData = (tg && tg.initData) || "";
+const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
+const userName = tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") : "";
+let lang = (() => {
+  const c = ((tgUser && tgUser.language_code) || navigator.language || "en").slice(0, 2);
+  return I18N[c] ? c : "en";
+})();
+function T(key, params = {}) {
+  let s = (I18N[lang] && I18N[lang][key]) ?? I18N.en[key] ?? key;
+  for (const [k, v] of Object.entries(params)) s = s.replace("{" + k + "}", v);
+  return s;
+}
+
+// ================================================================ stare
+const $ = (id) => document.getElementById(id);
+// Două elemente <audio>: unul cântă, celălalt preîncarcă piesa următoare (fără pauză între piese,
+// crossfade). `audio` e mereu elementul activ; evenimentele de la celălalt sunt ignorate.
+const players = [$("audio"), $("audio2")];
+let audio = players[0];
+const otherEl = () => (audio === players[0] ? players[1] : players[0]);
+function onAudio(type, fn) {
+  for (const el of players) el.addEventListener(type, (e) => { if (e.target === audio) fn(e); });
+}
+let songs = null, total = null;
+let playlists = null, publicPls = null, plScope = "mine";
+let openPl = null, me = null;
+// Coada: `ordered` = ordinea originală (+ ce adaugi tu), `queue` = ordinea de redare (amestecată dacă
+// shuffle e pornit), `qi` = poziția piesei curente în `queue`, `queueSource` = lista din care a pornit.
+let queue = [], ordered = [], qi = -1, queueSource = null, queueName = "", current = null;
+let shuffle = false, repeat = "off";
+let tab = "songs";
+
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+
+if (tg) {
+  tg.ready();
+  tg.expand();
+  try { tg.setHeaderColor("secondary_bg_color"); tg.setBackgroundColor("secondary_bg_color"); } catch (e) {}
+  try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {}
+}
+
+function applyTexts() {
+  document.documentElement.lang = lang;
+  document.title = T("title");
+  for (const el of document.querySelectorAll("[data-i]")) el.textContent = T(el.dataset.i);
+  for (const el of document.querySelectorAll("[data-ph]")) el.placeholder = T(el.dataset.ph);
+  updateCount();
+  if (songs) renderSongs();
+  if (playlists) renderPlaylists();
+  if (publicPls) renderPublic();
+  if (openPl) renderPlaylist();
+  if (!$("vProfile").hidden) renderProfile();
+  if (current) $("npCtx").textContent = queueName || T("library");
+}
+
+function haptic(kind = "light") { try { tg.HapticFeedback.impactOccurred(kind); } catch (e) {} }
+function hapticOk() { try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {} }
+function toast(text, ms = 2300) {
+  const el = $("toast");
+  el.textContent = text;
+  el.classList.add("show");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.remove("show"), ms);
+}
+
+async function api(path, body) {
+  const opts = { headers: { "X-Init-Data": initData } };
+  if (body !== undefined) {
+    opts.method = "POST";
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const known = data.error && (I18N[lang][data.error] || I18N.en[data.error]);
+    throw new Error(known ? T(data.error, { id: data.id }) : data.message || T("server_error", { s: res.status }));
+  }
+  return data;
+}
+function confirmBox(text, cb) {
+  if (tg && tg.isVersionAtLeast && tg.isVersionAtLeast("6.2")) tg.showConfirm(text, cb);
+  else cb(confirm(text));
+}
+
+// ---------------- butonul „înapoi” din Telegram
+const backStack = [];
+function pushBack(fn) { backStack.push(fn); syncBack(); }
+function popBack() { const fn = backStack.pop(); syncBack(); if (fn) fn(); }
+function clearBack() { backStack.length = 0; syncBack(); }
+function syncBack() { if (tg && tg.BackButton) backStack.length ? tg.BackButton.show() : tg.BackButton.hide(); }
+if (tg && tg.BackButton) tg.BackButton.onClick(popBack);
+
+// ================================================================ coperte
+function hash(text) { let h = 0; for (const ch of text || "?") h = (h * 31 + ch.codePointAt(0)) % 360; return h; }
+function gradient(seed) { const h = hash(seed); return `linear-gradient(135deg, hsl(${h} 70% 55%), hsl(${(h + 50) % 360} 70% 38%))`; }
+
+function paintCover(el, thumb, seed, label) {
+  el.replaceChildren();
+  el.style.background = gradient(seed);
+  const letter = document.createElement("span");
+  letter.textContent = (label || "?").trim().charAt(0).toUpperCase();
+  el.append(letter);
+  if (thumb) {
+    const img = new Image();
+    img.alt = ""; img.loading = "lazy"; img.decoding = "async"; img.src = thumb;
+    img.onerror = () => img.remove();
+    el.append(img);
+  }
+}
+function songCover(song, cls = "") {
+  const el = document.createElement("div");
+  el.className = "cover " + cls;
+  paintCover(el, song.thumb, song.artist + song.title, song.artist || song.title);
+  return el;
+}
+function playlistCover(pl, cls = "") {
+  const el = document.createElement("div");
+  el.className = "cover pl-cover " + cls;
+  const c = pl.covers || [];
+  if (c.length >= 4) {
+    el.classList.add("grid");
+    for (const x of c.slice(0, 4)) {
+      const tile = document.createElement("div");
+      tile.className = "tile";
+      paintCover(tile, x.thumb, x.seed, x.label);
+      el.append(tile);
+    }
+  } else if (c.length) {
+    paintCover(el, c[0].thumb, c[0].seed, c[0].label);
+  } else {
+    el.style.background = gradient(pl.name);
+    el.innerHTML = icon("note");
+    el.querySelector("svg").style.cssText = "width:42%;height:42%;opacity:.9";
+  }
+  return el;
+}
+function setBlurBg(el, thumb, seed) {
+  el.style.background = thumb ? `center/cover no-repeat url("${thumb}")` : gradient(seed);
+}
+function userAvatar(el) { paintCover(el, tgUser && tgUser.photo_url, userName, userName); }
+
+// ================================================================ rânduri
+function songRow(song, { onClick, right, list, listName }) {
+  const li = document.createElement("li");
+  li.dataset.id = song.id;
+  const cover = songCover(song);
+  const eq = document.createElement("div");
+  eq.className = "eq"; eq.innerHTML = "<i></i><i></i><i></i>";
+  cover.append(eq);
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const b = document.createElement("b"); b.textContent = song.title;
+  const s = document.createElement("span"); s.textContent = song.artist;
+  meta.append(b, s);
+  li.append(cover, meta);
+  if (right) li.append(right);
+  li.onclick = onClick || (() => (current && current.id === song.id) ? togglePlay() : play(song, list, listName));
+  if (list && !onClick) enableRowSwipe(li, song);
+  return li;
+}
+function iconButton(name, cls, fn) {
+  const b = document.createElement("button");
+  b.className = "icon-btn " + (cls || "");
+  setIcon(b, name);
+  b.onclick = (e) => { e.stopPropagation(); fn(e); };
+  return b;
+}
+function emptyBox(el, iconName, html) {
+  el.innerHTML = `<div class="big">${icon(iconName)}</div>${html}`;
+}
+
+// ================================================================ gesturi
+const reduceMotion = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
+
+// După un gest, „click”-ul care urmează nu trebuie să mai deschidă / pornească ceva.
+function swallowClick(el) {
+  const stop = (e) => { e.stopPropagation(); e.preventDefault(); };
+  el.addEventListener("click", stop, { capture: true, once: true });
+  setTimeout(() => el.removeEventListener("click", stop, { capture: true }), 400);
+}
+
+// Glisare orizontală pe `el`: îl mută după deget; peste `threshold` px apelează onSwipe(+1 dreapta / -1 stânga).
+// Derularea verticală rămâne a browserului (touch-action: pan-y).
+function horizontalSwipe(el, { onSwipe, threshold = 70, onProgress }) {
+  let s = null;
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button || e.target.closest("button, input, .grip")) return;
+    s = { x: e.clientX, y: e.clientY, id: e.pointerId, dx: 0, active: false };
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!s || e.pointerId !== s.id) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.active) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { s = null; return; }   // e derulare
+      if (Math.abs(dx) < 12) return;
+      s.active = true;
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      el.classList.add("swiping");
+    }
+    s.dx = dx;
+    if (!reduceMotion.matches) el.style.transform = `translateX(${dx * 0.85}px)`;
+    if (onProgress) onProgress(Math.abs(dx) >= threshold);
+  });
+  const end = (e, cancelled) => {
+    if (!s || e.pointerId !== s.id) return;
+    const { dx, active } = s;
+    s = null;
+    el.classList.remove("swiping");
+    el.style.transform = "";
+    if (onProgress) onProgress(false);
+    if (!active) return;
+    swallowClick(el);
+    if (!cancelled && Math.abs(dx) >= threshold) onSwipe(dx > 0 ? 1 : -1);
+  };
+  el.addEventListener("pointerup", (e) => end(e, false));
+  el.addEventListener("pointercancel", (e) => end(e, true));
+}
+
+// Rândurile din liste: glisare (în orice parte) = „Adaugă în coadă”.
+function enableRowSwipe(li, song) {
+  li.classList.add("swipeable");
+  horizontalSwipe(li, {
+    threshold: 80,
+    onProgress: (ok) => li.classList.toggle("swipe-ok", ok),
+    onSwipe: () => { haptic("medium"); addToQueue(song); },
+  });
+}
+
+// ================================================================ schelete de încărcare
+function skeletonRows(ul, n = 6) {
+  ul.hidden = false;
+  ul.replaceChildren(...Array.from({ length: n }, () => Object.assign(document.createElement("li"), { className: "skel" })));
+}
+function skeletonCards(grid, n = 4) {
+  grid.replaceChildren(...Array.from({ length: n }, () => {
+    const c = document.createElement("div");
+    c.className = "skel-card";
+    c.innerHTML = '<div class="shim sq"></div><div class="shim l1"></div><div class="shim l2"></div>';
+    return c;
+  }));
+}
+
+// ================================================================ tab: Melodii
+function updateCount() {
+  if (total === null) $("count").innerHTML = '<span class="shim skel-pill"></span>';
+  else $("count").textContent = I18N[lang].songs(total);
+}
+
+function renderSongs() {
+  const list = $("list");
+  list.replaceChildren();
+  const q = $("search").value.trim();
+  const fav = songFilter === "favorites";
+  $("libHead").hidden = !q || !songs.length;
+  $("empty").hidden = songs.length > 0 || !!q;
+  list.hidden = songs.length === 0;
+  if (!songs.length && !q) emptyBox($("empty"), fav ? "heart" : "music", T(fav ? "fav_empty" : "empty_lib"));
+  list.append(...songs.map(librarySongRow));
+  renderTop();
+  markPlaying();
+}
+function librarySongRow(song) {
+  return songRow(song, { right: iconButton("more", "", () => songActions(song, {})), list: songs,
+                         listName: T(songFilter === "favorites" ? "favorites" : "library") });
+}
+
+// ---------------- filtru (Toate / Favorite) + „Cele mai ascultate”
+let songFilter = "all", topSongs = [];
+for (const b of document.querySelectorAll("#songFilter button")) {
+  b.onclick = () => {
+    if (songFilter === b.dataset.filter) return;
+    haptic();
+    songFilter = b.dataset.filter;
+    for (const x of document.querySelectorAll("#songFilter button")) x.classList.toggle("on", x === b);
+    loadSongs(true);
+  };
+}
+function renderTop() {
+  const show = songFilter === "all" && !$("search").value.trim() && topSongs.length > 0 && songs && songs.length > 0;
+  $("topBox").hidden = !show;
+  if (!show) return;
+  $("topList").replaceChildren(...topSongs.map((song) => {
+    const plays = document.createElement("span");
+    plays.className = "plays";
+    plays.innerHTML = icon("flame");
+    plays.append(String(song.plays));
+    const right = document.createElement("div");
+    right.style.cssText = "display:flex;align-items:center";
+    right.append(plays, iconButton("more", "", () => songActions(song, {})));
+    return songRow(song, { right, list: topSongs, listName: T("most_played") });
+  }));
+}
+async function loadTop() {
+  try { topSongs = (await api("api/top?limit=5")).songs; } catch (e) { topSongs = []; }
+  if (songs) { renderTop(); markPlaying(); }
+}
+
+// ---------------- paginare: biblioteca vine câte PAGE piese, restul la scroll
+const PAGE = 100;
+function songsUrl(q, offset, filter = "all") {
+  return "api/songs?limit=" + PAGE + "&offset=" + offset + (q ? "&q=" + encodeURIComponent(q) : "")
+    + (filter === "favorites" ? "&filter=favorites" : "");
+}
+// Adaugă la `list` piesele noi (fără dubluri — între timp s-au putut adăuga piese în față).
+function appendUnique(list, more) {
+  const known = new Set(list.map((s) => s.id));
+  const fresh = more.filter((s) => !known.has(s.id));
+  list.push(...fresh);
+  return fresh;
+}
+let songsMore = false, songsBusy = false, songsToken = 0;
+
+async function loadSongs(silent = false) {
+  const q = $("search").value.trim();
+  const token = ++songsToken;
+  const filter = songFilter;
+  try {
+    const data = await api(songsUrl(q, 0, filter));
+    if (token !== songsToken) return;               // între timp s-a schimbat căutarea / filtrul
+    songs = data.songs;
+    songsMore = data.has_more;
+    if (!q && filter === "all") total = data.total;
+    updateCount();
+    renderSongs();
+    if (q && filter === "all") loadOnline(q, $("onlineList"), $("onlineBox"), $("onlineSpin"), onlineSongRow);
+    else $("onlineBox").hidden = true;
+    if (!q && filter === "all") loadTop();
+    return q || filter !== "all" ? songs.length : total;
+  } catch (e) { if (!silent) showFatal(e.message); }
+}
+async function loadMoreSongs() {
+  if (!songs || !songsMore || songsBusy) return;
+  songsBusy = true;
+  const token = songsToken;
+  try {
+    const data = await api(songsUrl($("search").value.trim(), songs.length, songFilter));
+    if (token !== songsToken) return;
+    songsMore = data.has_more;
+    if (data.total != null && songFilter === "all") { total = data.total; updateCount(); }
+    $("list").append(...appendUnique(songs, data.songs).map(librarySongRow));
+    markPlaying();
+  } catch (e) { toast(e.message); }
+  finally { songsBusy = false; }
+}
+const nearBottom = (el) => el.scrollTop + el.clientHeight > el.scrollHeight - 900;
+window.addEventListener("scroll", () => {
+  if (!$("vSongs").hidden && nearBottom(document.scrollingElement)) loadMoreSongs();
+}, { passive: true });
+
+function showFatal(msg) {
+  $("count").textContent = "";
+  $("list").hidden = true;
+  $("empty").hidden = false;
+  emptyBox($("empty"), "lock", "");
+  $("empty").append(msg);
+  $("tabs").hidden = true;
+}
+
+$("randomBtn").onclick = async () => {
+  haptic();
+  try {
+    const { song } = await api("api/random");
+    if (!song) return toast(T("no_songs"));
+    if (!songs.some((s) => s.id === song.id)) {
+      $("search").value = ""; $("searchBox").classList.remove("has-text"); await loadSongs(true);
+    }
+    play(songs.find((s) => s.id === song.id) || song, songs, T("library"));
+  } catch (e) { toast(e.message); }
+};
+$("addBtn").onclick = () => {
+  haptic();
+  const box = $("addBox");
+  box.classList.toggle("open");
+  $("addBtn").classList.toggle("on", box.classList.contains("open"));
+  if (box.classList.contains("open")) $("addInput").focus();
+};
+$("addBox").onsubmit = async (e) => {
+  e.preventDefault();
+  const url = $("addInput").value.trim();
+  if (!url) return;
+  try {
+    await api("api/add", { url });
+    hapticOk();
+    $("addInput").value = "";
+    $("addBox").classList.remove("open");
+    $("addBtn").classList.remove("on");
+    toast(T("downloading"), 3500);       // piesa apare singură, la evenimentul „song_added”
+  } catch (err) { toast(err.message); }
+};
+let searchTimer;
+$("search").addEventListener("input", () => {
+  $("searchBox").classList.toggle("has-text", !!$("search").value);
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadSongs(true), 350);
+});
+$("clearSearch").onclick = () => { $("search").value = ""; $("searchBox").classList.remove("has-text"); $("onlineBox").hidden = true; loadSongs(true); };
+
+// ================================================================ căutare online (toate melodiile)
+const onlineTokens = {};
+const fetched = {};          // yt_id -> melodie din bibliotecă (după descărcare)
+
+async function loadOnline(q, ul, box, spin, makeRow) {
+  const token = (onlineTokens[ul.id] = (onlineTokens[ul.id] || 0) + 1);
+  box.hidden = false;
+  spin.hidden = false;
+  ul.replaceChildren(...Array.from({ length: 4 }, () => Object.assign(document.createElement("li"), { className: "skel" })));
+  let results = [];
+  try { results = (await api("api/search_online?q=" + encodeURIComponent(q))).results; } catch (e) {}
+  if (token !== onlineTokens[ul.id]) return;           // între timp s-a schimbat căutarea
+  spin.hidden = true;
+  for (const r of results) if (!r.song && fetched[r.yt_id]) r.song = fetched[r.yt_id];
+  ul.replaceChildren(...results.map(makeRow));
+  if (!results.length) {
+    const li = document.createElement("li");
+    li.style.cssText = "color:var(--hint);justify-content:center;cursor:default";
+    li.textContent = T("empty_search");
+    ul.append(li);
+  }
+}
+
+function onlineRow(item, right, onTap) {
+  const li = document.createElement("li");
+  if (item.song) li.dataset.id = item.song.id;
+  const cover = document.createElement("div");
+  cover.className = "cover";
+  paintCover(cover, item.thumb, item.artist + item.title, item.artist || item.title);
+  const eq = document.createElement("div");
+  eq.className = "eq"; eq.innerHTML = "<i></i><i></i><i></i>";
+  cover.append(eq);
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const b = document.createElement("b"); b.textContent = item.title;
+  const s = document.createElement("span"); s.textContent = (item.artist ? item.artist + " · " : "") + fmt(item.duration);
+  meta.append(b, s);
+  li.append(cover, meta, right);
+  li.onclick = onTap;
+  return li;
+}
+
+async function fetchSong(item) {
+  if (item.song) return item.song;
+  const { song } = await api("api/fetch", { yt_id: item.yt_id });
+  item.song = fetched[item.yt_id] = song;
+  total = (total || 0) + 1;
+  updateCount();
+  return song;
+}
+
+function onlineSongRow(item) {
+  const btn = iconButton(item.song ? "check" : "download", item.song ? "ok" : "", () => go());
+  const li = onlineRow(item, btn, () => go());
+  async function go() {
+    if (item.song) return (current && current.id === item.song.id) ? togglePlay() : play(item.song, [item.song], T("library"));
+    haptic();
+    li.classList.add("busy");
+    btn.innerHTML = '<span class="spin"></span>';
+    toast(T("fetching"), 2000);
+    try {
+      const song = await fetchSong(item);
+      li.dataset.id = song.id;
+      setIcon(btn, "check"); btn.classList.add("ok");
+      hapticOk();
+      play(song, [song], T("library"));
+    } catch (e) {
+      setIcon(btn, "download");
+      toast(T("fetch_failed"));
+    } finally { li.classList.remove("busy"); }
+  }
+  return li;
+}
+
+// ================================================================ tab: Playlisturi
+function plCard(pl, showOwner) {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.append(playlistCover(pl));
+  const b = document.createElement("b"); b.textContent = pl.name;
+  const sub = document.createElement("div"); sub.className = "sub";
+  if (showOwner) {
+    sub.innerHTML = icon("user");
+    sub.append(" " + pl.owner_name + " · " + pl.count);
+  } else {
+    sub.innerHTML = icon(pl.is_public ? "globe" : "lock");
+    sub.append(" " + I18N[lang].songs(pl.count));
+  }
+  card.append(b, sub);
+  card.onclick = () => { haptic(); openPlaylist(pl.id); };
+  return card;
+}
+function renderPlaylists() {
+  $("plGrid").replaceChildren(...playlists.map((pl) => plCard(pl, false)));
+  $("plEmpty").hidden = playlists.length > 0;
+  emptyBox($("plEmpty"), "library", T("no_playlists"));
+}
+function renderPublic() {
+  $("pubGrid").replaceChildren(...publicPls.map((pl) => plCard(pl, true)));
+  $("pubEmpty").hidden = publicPls.length > 0;
+  emptyBox($("pubEmpty"), "globe", T("no_public"));
+}
+async function loadPlaylists() {
+  if (!playlists) skeletonCards($("plGrid"));
+  try { playlists = (await api("api/playlists")).playlists; renderPlaylists(); } catch (e) { toast(e.message); }
+}
+async function loadPublic() {
+  if (!publicPls) skeletonCards($("pubGrid"));
+  try { publicPls = (await api("api/playlists?scope=public")).playlists; renderPublic(); } catch (e) { toast(e.message); }
+}
+function setScope(scope) {
+  plScope = scope;
+  for (const b of document.querySelectorAll("#plSegment button")) b.classList.toggle("on", b.dataset.scope === scope);
+  $("plMine").hidden = scope !== "mine";
+  $("plPublic").hidden = scope !== "public";
+  scope === "mine" ? loadPlaylists() : loadPublic();
+}
+for (const b of document.querySelectorAll("#plSegment button")) b.onclick = () => { haptic(); setScope(b.dataset.scope); };
+
+// ---------------- vizibilitate
+function paintVis(el, isPublic) { el.classList.toggle("pub", isPublic); setIcon(el, isPublic ? "globe" : "lock"); }
+$("createPublic").onchange = () => paintVis($("createVisIc"), $("createPublic").checked);
+$("editPublic").onchange = () => paintVis($("editVisIc"), $("editPublic").checked);
+
+async function setVisibility(isPublic) {
+  const pl = openPl.playlist;
+  try {
+    await api("api/playlists/update", { id: pl.id, is_public: isPublic });
+    hapticOk();
+    toast(T(isPublic ? "now_public" : "now_private"));
+    refreshPlaylist();
+  } catch (e) { toast(e.message); }
+}
+
+// ---------------- creare
+let createCtx = null;
+function openCreate(ctx = {}) {
+  createCtx = ctx;
+  const n = (playlists ? playlists.length : 0) + 1;
+  $("createName").value = T("default_pl", { n });
+  $("createPublic").checked = false;
+  paintVis($("createVisIc"), false);
+  $("sCreate").hidden = false;
+  pushBack(() => { $("sCreate").hidden = true; });
+  setTimeout(() => { $("createName").focus(); $("createName").select(); }, 80);
+}
+$("createBtn").onclick = () => { haptic(); openCreate(); };
+$("createCancel").onclick = () => popBack();
+$("createName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("createOk").click(); });
+$("createOk").onclick = async () => {
+  const name = $("createName").value.trim() || T("default_pl", { n: (playlists ? playlists.length : 0) + 1 });
+  try {
+    const { playlist } = await api("api/playlists/create", { name, song_id: createCtx.songId });
+    if ($("createPublic").checked) await api("api/playlists/update", { id: playlist.id, is_public: true });
+    hapticOk();
+    popBack();
+    await loadPlaylists();
+    if (createCtx.songId) toast(T("added_to", { t: playlist.name }));
+    else { showTab("playlists"); openPlaylist(playlist.id); }
+  } catch (e) { toast(e.message); }
+};
+
+// ---------------- import
+function openImport() {
+  haptic();
+  $("importUrl").value = "";
+  $("sImport").hidden = false;
+  pushBack(() => { $("sImport").hidden = true; });
+  setTimeout(() => $("importUrl").focus(), 80);
+}
+async function submitImport() {
+  const url = $("importUrl").value.trim();
+  if (!url) return $("importUrl").focus();
+  try {
+    await api("api/playlists/import", { url });
+    hapticOk();
+    popBack();
+    toast(T("import_started"), 4000);    // progresul vine prin „import_progress” (card în Playlisturi)
+  } catch (e) { toast(e.message); }
+}
+$("importBtn").onclick = openImport;
+$("importCancel").onclick = () => popBack();
+$("importOk").onclick = submitImport;
+$("importForm").onsubmit = (e) => { e.preventDefault(); submitImport(); };
+
+// ---------------- detaliu playlist
+async function openPlaylist(id, push = true) {
+  try { openPl = await api("api/playlists/" + id); } catch (e) { return toast(e.message); }
+  for (const v of document.querySelectorAll(".view")) v.hidden = v.id !== "vPlaylist";
+  window.scrollTo(0, 0);
+  renderPlaylist();
+  if (push) pushBack(closePlaylist);
+}
+function closePlaylist() {
+  openPl = null;
+  $("vPlaylist").hidden = true;
+  $("vPlaylists").hidden = false;
+  plScope === "mine" ? loadPlaylists() : loadPublic();
+}
+async function refreshPlaylist() {
+  if (!openPl) return;
+  try { openPl = await api("api/playlists/" + openPl.playlist.id); renderPlaylist(); } catch (e) {}
+}
+function renderPlaylist() {
+  const { playlist: pl, songs: list } = openPl;
+  const hero = $("plHero");
+  hero.replaceChildren();
+  const bg = document.createElement("div"); bg.className = "bg";
+  setBlurBg(bg, pl.covers[0] && pl.covers[0].thumb, pl.covers[0] ? pl.covers[0].seed : pl.name);
+  hero.append(bg, playlistCover(pl, "big"));
+  const h2 = document.createElement("h2"); h2.textContent = pl.name;
+  hero.append(h2);
+  if (pl.description && !/^(Spotify|Apple Music|Yandex Music|Deezer|YouTube)/.test(pl.description)) {
+    const d = document.createElement("div"); d.className = "desc"; d.textContent = pl.description;
+    hero.append(d);
+  }
+  const owner = document.createElement("div");
+  owner.className = "owner";
+  const av = document.createElement("div"); av.className = "cover";
+  if (pl.mine) userAvatar(av); else paintCover(av, null, pl.owner_name, pl.owner_name);
+  const nm = document.createElement("span"); nm.textContent = pl.mine ? userName : pl.owner_name;
+  const cnt = document.createElement("span"); cnt.className = "dot"; cnt.textContent = "· " + I18N[lang].songs(list.length);
+  const badge = document.createElement("span");
+  badge.className = "badge" + (pl.is_public ? " pub" : "");
+  badge.innerHTML = icon(pl.is_public ? "globe" : "lock");
+  badge.append(T(pl.is_public ? "public" : "private"));
+  owner.append(av, nm, cnt, badge);
+  hero.append(owner);
+
+  // acțiuni: proprietarul poate edita; ceilalți pot salva o copie
+  $("plVisBtn").hidden = $("plAddBtn").hidden = $("plEditBtn").hidden = !pl.mine;
+  $("plCopyBtn").hidden = pl.mine;
+  setIcon($("plVisBtn"), pl.is_public ? "globe" : "lock");
+  $("plVisBtn").classList.toggle("on", pl.is_public);
+  $("plShuffleBtn").classList.toggle("on", shuffle);
+  $("plPlayBtn").disabled = !list.length;
+  updatePlButton();
+
+  const ul = $("plSongs");
+  ul.replaceChildren();
+  ul.hidden = !list.length;
+  $("plSongsEmpty").hidden = list.length > 0 || !pl.mine;
+  for (const song of list) {
+    ul.append(songRow(song, { right: iconButton("more", "", () => songActions(song, { playlist: pl })), list, listName: pl.name }));
+  }
+  markPlaying();
+}
+function playingThisPlaylist() { return openPl && current && queueSource === openPl.songs && !audio.paused; }
+function updatePlButton() { setIcon($("plPlayBtn"), playingThisPlaylist() ? "pause" : "play"); }
+
+$("plPlayBtn").onclick = () => {
+  if (!openPl || !openPl.songs.length) return;
+  haptic("medium");
+  if (queueSource === openPl.songs && current) return togglePlay();
+  const list = openPl.songs;
+  play(shuffle ? list[Math.floor(Math.random() * list.length)] : list[0], list, openPl.playlist.name);
+};
+$("plShuffleBtn").onclick = () => toggleShuffle();
+$("plVisBtn").onclick = () => { haptic(); setVisibility(!openPl.playlist.is_public); };
+$("plAddBtn").onclick = () => openAddSongs();
+$("plEmptyAdd").onclick = () => openAddSongs();
+$("plEditBtn").onclick = () => openEdit();
+$("plCopyBtn").onclick = () => copyPlaylist();
+$("plMoreBtn").onclick = () => {
+  const pl = openPl.playlist;
+  const items = [];
+  if (pl.mine) {
+    items.push({ ic: "listPlus", text: T("add_to_this"), run: openAddSongs });
+    items.push({ ic: "edit", text: T("edit_pl"), run: openEdit });
+    items.push({ ic: pl.is_public ? "lock" : "globe", text: T(pl.is_public ? "make_private" : "make_public"),
+                 run: () => setVisibility(!pl.is_public) });
+    items.push({ ic: "trash", text: T("delete_pl"), danger: true, run: () =>
+      confirmBox(T("confirm_delete_pl", { t: pl.name }), async (ok) => {
+        if (!ok) return;
+        try { await api("api/playlists/delete", { id: pl.id }); toast(T("pl_deleted")); popBack(); }
+        catch (e) { toast(e.message); }
+      }) });
+  } else {
+    items.push({ ic: "copy", text: T("save_copy"), run: copyPlaylist });
+  }
+  openSheet({ head: { cover: playlistCover(pl), title: pl.name,
+                      sub: pl.mine ? T(pl.is_public ? "public" : "private") : T("by", { name: pl.owner_name }) }, items });
+};
+async function copyPlaylist() {
+  try {
+    await api("api/playlists/copy", { id: openPl.playlist.id });
+    hapticOk();
+    toast(T("copied"));
+    playlists = null;
+  } catch (e) { toast(e.message); }
+}
+
+// ---------------- adaugă melodii
+let addIds = new Set();
+async function openAddSongs() {
+  if (!openPl) return;
+  haptic();
+  addIds = new Set(openPl.songs.map((s) => s.id));
+  $("addTitle").textContent = T("add_to_named", { t: openPl.playlist.name });
+  $("addSearch").value = "";
+  $("addEmpty").hidden = true;
+  skeletonRows($("addList"));
+  $("sAdd").hidden = false;
+  pushBack(() => { $("sAdd").hidden = true; refreshPlaylist(); });
+  loadAddList();
+}
+let addSongs = [], addMore = false, addBusy = false, addToken = 0;
+async function loadAddList() {
+  const q = $("addSearch").value.trim();
+  const token = ++addToken;
+  let data;
+  try { data = await api(songsUrl(q, 0)); }
+  catch (e) { return toast(e.message); }
+  if (token !== addToken) return;
+  addSongs = data.songs;
+  addMore = data.has_more;
+  const list = addSongs;
+  const ul = $("addList");
+  ul.replaceChildren();
+  $("addLibHead").hidden = !q || !list.length;
+  ul.hidden = !list.length;
+  $("addEmpty").hidden = list.length > 0 || !!q;
+  if (!list.length && !q) emptyBox($("addEmpty"), "music", T("lib_empty_add"));
+  if (q) loadOnline(q, $("addOnlineList"), $("addOnlineBox"), $("addOnlineSpin"), addOnlineRow);
+  else $("addOnlineBox").hidden = true;
+  ul.append(...list.map(addSongRow));
+}
+async function loadMoreAdd() {
+  if (!addMore || addBusy) return;
+  addBusy = true;
+  const token = addToken;
+  try {
+    const data = await api(songsUrl($("addSearch").value.trim(), addSongs.length));
+    if (token !== addToken) return;
+    addMore = data.has_more;
+    $("addList").append(...appendUnique(addSongs, data.songs).map(addSongRow));
+  } catch (e) { toast(e.message); }
+  finally { addBusy = false; }
+}
+document.querySelector("#sAdd .screen-body").addEventListener("scroll", (e) => {
+  if (nearBottom(e.currentTarget)) loadMoreAdd();
+}, { passive: true });
+function addSongRow(song) {
+  const btn = document.createElement("button");
+  const paint = () => { const on = addIds.has(song.id); btn.className = "toggle" + (on ? " on" : ""); setIcon(btn, on ? "check" : "plus"); };
+  paint();
+  const toggle = async () => {
+    const pid = openPl.playlist.id;
+    const wasIn = addIds.has(song.id);
+    wasIn ? addIds.delete(song.id) : addIds.add(song.id);
+    paint();
+    haptic(wasIn ? "light" : "medium");
+    try { await api(wasIn ? "api/playlists/remove" : "api/playlists/add", { id: pid, song_id: song.id }); }
+    catch (e) { wasIn ? addIds.add(song.id) : addIds.delete(song.id); paint(); toast(e.message); }
+  };
+  btn.onclick = (e) => { e.stopPropagation(); toggle(); };
+  return songRow(song, { right: btn, onClick: toggle });
+}
+function addOnlineRow(item) {
+  const btn = document.createElement("button");
+  const paint = () => { const on = !!item.song && addIds.has(item.song.id); btn.className = "toggle" + (on ? " on" : ""); setIcon(btn, on ? "check" : "plus"); };
+  paint();
+  const li = onlineRow(item, btn, () => toggle());
+  btn.onclick = (e) => { e.stopPropagation(); toggle(); };
+  async function toggle() {
+    const pid = openPl.playlist.id;
+    haptic();
+    li.classList.add("busy");
+    try {
+      if (item.song && addIds.has(item.song.id)) {
+        await api("api/playlists/remove", { id: pid, song_id: item.song.id });
+        addIds.delete(item.song.id);
+      } else {
+        if (!item.song) { btn.innerHTML = '<span class="spin"></span>'; toast(T("fetching"), 2000); }
+        const song = await fetchSong(item);
+        await api("api/playlists/add", { id: pid, song_id: song.id });
+        addIds.add(song.id);
+        hapticOk();
+      }
+    } catch (e) { toast(T("fetch_failed")); }
+    finally { li.classList.remove("busy"); paint(); }
+  }
+  return li;
+}
+
+let addSearchTimer;
+$("addSearch").addEventListener("input", () => { clearTimeout(addSearchTimer); addSearchTimer = setTimeout(loadAddList, 350); });
+$("addDone").onclick = () => popBack();
+
+// ---------------- editare
+let editSongs = [];
+function openEdit() {
+  if (!openPl) return;
+  haptic();
+  $("editName").value = openPl.playlist.name;
+  $("editDesc").value = openPl.playlist.description || "";
+  $("editPublic").checked = openPl.playlist.is_public;
+  paintVis($("editVisIc"), openPl.playlist.is_public);
+  // playlist importat: sincronizarea zilnică cu sursa se poate opri
+  $("editSyncRow").hidden = !openPl.playlist.source;
+  $("editSync").checked = !!openPl.playlist.sync;
+  $("editSyncHint").textContent = T("sync_hint", { src: openPl.playlist.source || "" });
+  editSongs = openPl.songs.slice();
+  renderEditList();
+  $("sEdit").hidden = false;
+  pushBack(() => { $("sEdit").hidden = true; });
+}
+function renderEditList() {
+  const ul = $("editList");
+  ul.replaceChildren();
+  editSongs.forEach((song, i) => {
+    const box = document.createElement("div");
+    box.className = "order";
+    const mk = (ic, cls, disabled, fn) => {
+      const b = iconButton(ic, cls, () => { haptic(); fn(); renderEditList(); });
+      b.disabled = disabled;
+      return b;
+    };
+    box.append(
+      mk("chevronUp", "", i === 0, () => { [editSongs[i - 1], editSongs[i]] = [editSongs[i], editSongs[i - 1]]; }),
+      mk("chevronDown", "", i === editSongs.length - 1, () => { [editSongs[i + 1], editSongs[i]] = [editSongs[i], editSongs[i + 1]]; }),
+      mk("minus", "rm", false, () => { editSongs.splice(i, 1); }),
+    );
+    ul.append(songRow(song, { right: box, onClick: () => {} }));
+  });
+}
+$("editCancel").onclick = () => popBack();
+$("editSave").onclick = async () => {
+  try {
+    await api("api/playlists/update", {
+      id: openPl.playlist.id, name: $("editName").value, description: $("editDesc").value,
+      is_public: $("editPublic").checked, song_ids: editSongs.map((s) => s.id),
+      ...(openPl.playlist.source ? { sync: $("editSync").checked } : {}),
+    });
+    hapticOk();
+    toast(T("saved"));
+    popBack();
+    refreshPlaylist();
+  } catch (e) { toast(e.message); }
+};
+
+// ================================================================ foaie de jos
+function openSheet({ head, title, items, body }) {
+  const root = $("sheetRoot");
+  root.replaceChildren();
+  const backdrop = document.createElement("div");
+  backdrop.className = "backdrop";
+  const sheet = document.createElement("div");
+  sheet.className = "sheet";
+  sheet.innerHTML = '<div class="grab"></div>';
+  if (head) {
+    const h = document.createElement("div");
+    h.className = "s-head";
+    const meta = document.createElement("div"); meta.className = "meta";
+    const b = document.createElement("b"); b.textContent = head.title;
+    const s = document.createElement("span"); s.textContent = head.sub || "";
+    meta.append(b, s);
+    h.append(head.cover, meta);
+    sheet.append(h);
+  }
+  if (title) { const t = document.createElement("div"); t.className = "s-title"; t.textContent = title; sheet.append(t); }
+  if (body) sheet.append(body);
+  for (const it of items || []) {
+    const b = document.createElement("button");
+    b.className = "item" + (it.danger ? " danger" : "");
+    if (it.cover) b.append(it.cover);
+    else { const ii = document.createElement("span"); ii.className = "ii"; ii.innerHTML = icon(it.ic); b.append(ii); }
+    const txt = document.createElement("span"); txt.textContent = it.text; b.append(txt);
+    if (it.tick) { const tk = document.createElement("span"); tk.className = "tick"; tk.innerHTML = icon("check"); b.append(tk); }
+    b.onclick = () => { popBack(); it.run && it.run(); };
+    sheet.append(b);
+  }
+  backdrop.onclick = () => popBack();
+  root.append(backdrop, sheet);
+  haptic();
+  pushBack(() => root.replaceChildren());
+}
+
+// ---------------- favorite (❤️)
+// Aceeași melodie poate apărea ca obiecte diferite (bibliotecă, playlist, top) → le actualizăm pe toate.
+function eachCopy(id, fn) {
+  const lists = [songs, topSongs, addSongs, queue, ordered, openPl && openPl.songs];
+  const seen = new Set();
+  for (const list of lists) for (const s of list || []) if (s.id === id && !seen.has(s)) { seen.add(s); fn(s); }
+  if (current && current.id === id && !seen.has(current)) fn(current);
+}
+async function toggleLike(song) {
+  const liked = !song.liked;
+  haptic(liked ? "medium" : "light");
+  eachCopy(song.id, (s) => { s.liked = liked; });
+  paintLike();
+  try {
+    await api("api/like", { id: song.id, liked });
+    toast(T(liked ? "liked" : "unliked"), 1400);
+    if (songFilter === "favorites" && !$("vSongs").hidden) loadSongs(true);
+  } catch (e) {
+    eachCopy(song.id, (s) => { s.liked = !liked; });
+    paintLike();
+    toast(e.message);
+  }
+}
+function paintLike() {
+  const on = !!(current && current.liked);
+  setIcon($("npLike"), on ? "heartFill" : "heart");
+  $("npLike").classList.toggle("liked", on);
+}
+$("npLike").onclick = () => current && !current.pending && toggleLike(current);
+
+// ---------------- numărul de ascultări: după 30 s (sau jumătate, la piese scurte) ori la final
+let playCounted = false;
+function countPlay() {
+  if (playCounted || !current) return;
+  playCounted = true;
+  const id = current.id;
+  api("api/played", { id, duration: isFinite(audio.duration) ? Math.round(audio.duration) : null })
+    .then(() => eachCopy(id, (s) => { s.plays = (s.plays || 0) + 1; }))
+    .catch(() => {});
+}
+onAudio("timeupdate", () => {
+  const need = isFinite(audio.duration) ? Math.min(30, audio.duration / 2) : 30;
+  if (audio.currentTime >= need) countPlay();
+});
+onAudio("ended", () => { countPlay(); playCounted = false; });
+
+function songActions(song, ctx) {
+  const items = [
+    { ic: song.liked ? "heartFill" : "heart", text: T(song.liked ? "unlike" : "like"), run: () => toggleLike(song) },
+    { ic: "playNext", text: T("play_next"), run: () => playNext(song) },
+    { ic: "queueAdd", text: T("add_queue"), run: () => addToQueue(song) },
+    { ic: "radio", text: T("radio"), run: () => startRadio(song) },
+    { ic: "listPlus", text: T("add_to_pl"), run: () => pickPlaylist(song) },
+    { ic: "send", text: T("send_to_chat"), run: () => sendToChat(song) },
+  ];
+  if (ctx.playlist && ctx.playlist.mine) {
+    items.push({ ic: "minus", text: T("remove_from_pl"), run: async () => {
+      try { await api("api/playlists/remove", { id: ctx.playlist.id, song_id: song.id }); toast(T("removed")); refreshPlaylist(); }
+      catch (e) { toast(e.message); }
+    } });
+  }
+  if (song.can_delete) {
+    items.push({ ic: "trash", text: T("delete_song"), danger: true, run: () =>
+      confirmBox(T("confirm_delete", { t: song.title }), (ok) => ok && removeSong(song)) });
+  }
+  openSheet({ head: { cover: songCover(song), title: song.title, sub: song.artist }, items });
+}
+
+async function pickPlaylist(song) {
+  let ids = [];
+  try {
+    if (!playlists) await loadPlaylists();
+    ids = (await api("api/playlists/with_song?song_id=" + song.id)).ids;
+  } catch (e) { return toast(e.message); }
+  const items = [{ ic: "plus", text: T("new_pl"), run: () => openCreate({ songId: song.id }) }];
+  for (const pl of playlists) {
+    const already = ids.includes(pl.id);
+    items.push({
+      cover: playlistCover(pl), text: pl.name, tick: already,
+      run: async () => {
+        if (already) return toast(T("already_in", { t: pl.name }));
+        try {
+          await api("api/playlists/add", { id: pl.id, song_id: song.id });
+          hapticOk();
+          toast(T("added_to", { t: pl.name }));
+          loadPlaylists();
+          if (openPl && openPl.playlist.id === pl.id) refreshPlaylist();
+        } catch (e) { toast(e.message); }
+      },
+    });
+  }
+  openSheet({ title: T("add_to_pl"), items });
+}
+
+async function sendToChat(song, quiet = false) {
+  try { await api("api/send", { id: song.id }); if (!quiet) { hapticOk(); toast(T("sent")); } }
+  catch (e) { toast(e.message); }
+}
+async function removeSong(song) {
+  try {
+    await api("api/delete", { id: song.id });
+    if (current && current.id === song.id) stopPlayer();
+    toast(T("deleted"));
+    if (!$("search").value) total = Math.max(0, (total || 1) - 1);
+    loadSongs(true);
+    refreshPlaylist();
+    if (playlists) loadPlaylists();
+  } catch (e) { toast(e.message); }
+}
+
+// ================================================================ sunet (Web Audio: volum + egalizator)
+const PRESETS = {
+  normal: [0, 0, 0], bass: [8, 0, -1], vocal: [-3, 5, 2], treble: [-2, 1, 7], soft: [2, -2, -5], party: [6, -1, 5],
+};
+const sound = Object.assign({ volume: 100, muted: false, bass: 0, mid: 0, treble: 0, preset: "normal", rate: 1, xfade: 0 },
+                            store.get("sound", {}));
+let actx = null, nodes = null;
+
+// Graful: fiecare <audio> → câștigul lui (pentru crossfade) → bas → medii → înalte → volum general.
+function ensureAudioGraph() {
+  if (actx) { if (actx.state === "suspended") actx.resume(); return; }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    actx = new AC();
+    const bass = actx.createBiquadFilter(); bass.type = "lowshelf"; bass.frequency.value = 110;
+    const mid = actx.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 1200; mid.Q.value = 0.8;
+    const treble = actx.createBiquadFilter(); treble.type = "highshelf"; treble.frequency.value = 5500;
+    const gain = actx.createGain();
+    const el = new Map();
+    for (const p of players) {
+      const g = actx.createGain();
+      actx.createMediaElementSource(p).connect(g);
+      g.connect(bass);
+      el.set(p, g);
+    }
+    bass.connect(mid); mid.connect(treble); treble.connect(gain); gain.connect(actx.destination);
+    nodes = { bass, mid, treble, gain, el };
+    applySound();
+  } catch (e) { actx = null; nodes = null; }
+}
+
+function masterVolume() { return sound.muted ? 0 : Math.pow(sound.volume / 100, 2); }
+function applySound() {
+  const v = masterVolume();
+  if (nodes) {
+    const t = actx.currentTime;
+    nodes.gain.gain.cancelScheduledValues(t);
+    nodes.gain.gain.setTargetAtTime(v, t, 0.03);
+    nodes.bass.gain.setTargetAtTime(sound.bass, t, 0.05);
+    nodes.mid.gain.setTargetAtTime(sound.mid, t, 0.05);
+    nodes.treble.gain.setTargetAtTime(sound.treble, t, 0.05);
+  }
+  for (const p of players) {
+    p.volume = nodes ? 1 : v;
+    p.playbackRate = sound.rate;
+    p.preservesPitch = true;
+  }
+  store.set("sound", sound);
+  paintVolume();
+  saveState();
+}
+// Câștigul unui singur element (crossfade): de la valoarea actuală la `to` în `secs` secunde.
+function rampEl(el, to, secs = 0) {
+  if (!nodes) return;
+  const g = nodes.el.get(el).gain, t = actx.currentTime;
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(secs ? g.value : to, t);
+  if (secs) g.linearRampToValueAtTime(to, t + secs);
+}
+
+function fillSlider(el) {
+  const p = ((el.value - el.min) / (el.max - el.min)) * 100;
+  el.style.setProperty("--p", p + "%");
+}
+function paintVolume() {
+  const vol = sound.muted ? 0 : sound.volume;
+  $("npVol").value = vol;
+  fillSlider($("npVol"));
+  setIcon($("npMute"), vol === 0 ? "volumeX" : vol < 50 ? "volume1" : "volume2");
+  $("npSound").classList.toggle("on", !!(sound.bass || sound.mid || sound.treble || sound.rate !== 1 || sound.xfade));
+}
+$("npVol").addEventListener("input", () => {
+  ensureAudioGraph();
+  sound.volume = Number($("npVol").value);
+  sound.muted = false;
+  applySound();
+});
+$("npMute").onclick = () => {
+  haptic(); ensureAudioGraph();
+  sound.muted = !sound.muted;
+  if (!sound.muted && !sound.volume) sound.volume = 60;
+  applySound();
+};
+
+const RATES = [0.75, 1, 1.25, 1.5];
+
+function openSoundSheet() {
+  ensureAudioGraph();
+  const body = document.createElement("div");
+  body.className = "sound";
+  const draw = () => {
+    body.replaceChildren();
+    const h1 = document.createElement("h4"); h1.textContent = T("equalizer");
+    const reset = document.createElement("button"); reset.textContent = T("reset");
+    reset.onclick = () => { haptic(); Object.assign(sound, { preset: "normal", bass: 0, mid: 0, treble: 0 }); applySound(); draw(); };
+    h1.append(reset);
+    const presets = document.createElement("div"); presets.className = "presets";
+    for (const [key, vals] of Object.entries(PRESETS)) {
+      const b = document.createElement("button");
+      b.textContent = T("p_" + key);
+      b.className = sound.preset === key ? "on" : "";
+      b.onclick = () => { haptic(); [sound.bass, sound.mid, sound.treble] = vals; sound.preset = key; applySound(); draw(); };
+      presets.append(b);
+    }
+    const bands = document.createElement("div"); bands.className = "eq-bands"; bands.style.marginTop = "14px";
+    for (const key of ["bass", "mid", "treble"]) {
+      const band = document.createElement("div"); band.className = "band";
+      const input = document.createElement("input");
+      Object.assign(input, { type: "range", min: -12, max: 12, step: 1, value: sound[key] });
+      input.setAttribute("orient", "vertical");
+      const lbl = document.createElement("b"); lbl.textContent = T(key);
+      const val = document.createElement("span");
+      const show = () => { val.textContent = (sound[key] > 0 ? "+" : "") + sound[key] + " dB"; };
+      show();
+      input.oninput = () => {
+        sound[key] = Number(input.value); sound.preset = "custom"; show();
+        for (const pb of presets.children) pb.classList.remove("on");
+        applySound();
+      };
+      band.append(input, lbl, val);
+      bands.append(band);
+    }
+    const h2 = document.createElement("h4"); h2.textContent = T("volume");
+    const vr = document.createElement("div"); vr.className = "vol-row";
+    vr.innerHTML = icon("volume1");
+    const vol = document.createElement("input");
+    Object.assign(vol, { type: "range", min: 0, max: 100, value: sound.muted ? 0 : sound.volume, className: "slider" });
+    fillSlider(vol);
+    vol.oninput = () => { sound.volume = Number(vol.value); sound.muted = false; fillSlider(vol); applySound(); };
+    vr.append(vol);
+    vr.insertAdjacentHTML("beforeend", icon("volume2"));
+    const h3 = document.createElement("h4"); h3.textContent = T("speed");
+    const rates = document.createElement("div"); rates.className = "presets";
+    for (const r of RATES) {
+      const b = document.createElement("button");
+      b.textContent = r + "×";
+      b.className = sound.rate === r ? "on" : "";
+      b.onclick = () => { haptic(); sound.rate = r; applySound(); draw(); };
+      rates.append(b);
+    }
+    // crossfade 0–8 s (0 = oprit; piesele merg oricum fără pauză între ele)
+    const h4 = document.createElement("h4");
+    const xLbl = document.createElement("span");
+    const showX = () => { xLbl.textContent = sound.xfade ? sound.xfade + " s" : T("crossfade_off"); };
+    h4.textContent = T("crossfade");
+    h4.append(xLbl);
+    showX();
+    const xr = document.createElement("div"); xr.className = "vol-row";
+    const xs = document.createElement("input");
+    Object.assign(xs, { type: "range", min: 0, max: 8, step: 1, value: sound.xfade, className: "slider" });
+    fillSlider(xs);
+    xs.oninput = () => { sound.xfade = Number(xs.value); fillSlider(xs); showX(); applySound(); };
+    xr.append(xs);
+    body.append(h1, presets, bands, h2, vr, h3, rates, h4, xr);
+  };
+  draw();
+  openSheet({ title: T("sound"), body });
+}
+$("npSound").onclick = openSoundSheet;
+
+// ================================================================ player
+const fmt = (s) => !isFinite(s) ? "0:00" : Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+
+function markPlaying() {
+  for (const li of document.querySelectorAll("#list li, #plSongs li, #onlineList li, #topList li")) {
+    const on = current && Number(li.dataset.id) === current.id;
+    li.classList.toggle("playing", !!on);
+    li.classList.toggle("paused", !!on && audio.paused);
+  }
+  const icn = audio.paused ? "play" : "pause";
+  setIcon($("miniPlay"), icn);
+  setIcon($("npPlay"), icn);
+  setIcon($("lyrPlay"), icn);
+  $("np").classList.toggle("paused", audio.paused);
+  if (openPl) updatePlButton();
+  if ("mediaSession" in navigator) {
+    try { navigator.mediaSession.playbackState = current ? (audio.paused ? "paused" : "playing") : "none"; } catch (e) {}
+  }
+}
+
+// ---------------- coada: shuffle adevărat (Fisher–Yates, o singură dată), „Redă următoarea”, „Adaugă în coadă”
+function shuffled(list, first) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  if (first) {
+    const k = a.indexOf(first);
+    if (k > 0) { a.splice(k, 1); a.unshift(first); }
+  }
+  return a;
+}
+function findIn(list, song) {
+  let k = list.indexOf(song);
+  if (k < 0) k = list.findIndex((s) => s.id === song.id);
+  return k;
+}
+function setQueue(list, song, name) {
+  queueSource = list;
+  queueName = name || "";
+  ordered = list.slice();
+  let k = findIn(ordered, song);
+  if (k < 0) { ordered.unshift(song); k = 0; }
+  song = ordered[k];
+  queue = shuffle ? shuffled(ordered, song) : ordered.slice();
+  qi = queue.indexOf(song);
+  return song;
+}
+
+function play(song, list, listName) {
+  haptic();
+  if (list) {
+    song = setQueue(list, song, listName);
+  } else {
+    let k = findIn(queue, song);
+    if (k < 0) { queue.splice(qi + 1, 0, song); ordered.push(song); k = qi + 1; }
+    qi = k;
+    song = queue[k];
+  }
+  startTrack(song);
+}
+
+// Piesa care urmează automat (null = nu știm sigur: repetă piesa, timer „la final”, shuffle reamestecat la capăt).
+function peekNext() {
+  if (!current || repeat === "one" || sleepTimer.mode === "track") return null;
+  if (qi + 1 < queue.length) return queue[qi + 1];
+  if (repeat === "all" && !shuffle && queue.length) return queue[0];
+  return null;
+}
+
+function step(dir, auto = false, opts = {}) {
+  if (!current || !queue.length) return;
+  let i = qi + dir;
+  if (i >= queue.length) {
+    if (auto && repeat === "off") { audio.currentTime = 0; audio.pause(); markPlaying(); return; }
+    if (shuffle && queue.length > 1) {          // capătul listei: altă ordine amestecată
+      queue = shuffled(ordered);
+      if (queue[0] === current) queue.push(queue.shift());
+    }
+    i = 0;
+  } else if (i < 0) {
+    i = queue.length - 1;
+  }
+  qi = i;
+  startTrack(queue[i], opts);
+}
+
+function playNext(song) {
+  if (!current) return play(song, [song], T("up_next"));
+  queue.splice(qi + 1, 0, song);
+  ordered.splice(ordered.indexOf(current) + 1, 0, song);
+  queueChanged();
+  hapticOk();
+  toast(T("queued_next"), 1600);
+}
+function addToQueue(song) {
+  if (!current) return play(song, [song], T("up_next"));
+  queue.push(song);
+  ordered.push(song);
+  queueChanged();
+  hapticOk();
+  toast(T("queued"), 1600);
+}
+function removeFromQueue(i) {
+  if (i <= qi || i >= queue.length) return;
+  const [song] = queue.splice(i, 1);
+  const k = ordered.indexOf(song);
+  if (k >= 0) ordered.splice(k, 1);
+  haptic();
+  queueChanged();
+}
+function moveInQueue(from, to) {
+  if (from === to || from <= qi || to <= qi) return;
+  const [song] = queue.splice(from, 1);
+  queue.splice(to, 0, song);
+  if (!shuffle) ordered = queue.slice();       // fără shuffle, ordinea ta devine ordinea de bază
+  queueChanged();
+}
+function queueChanged() {
+  dropPreload();
+  saveState();
+  if (queueSheetOpen()) drawQueue();
+}
+
+// ---------------- „Radio” de la o piesă: întâi piesele din bibliotecă, apoi cele online (descărcate la redare)
+function pendingItem(it) {
+  return { id: "yt:" + it.yt_id, yt_id: it.yt_id, title: it.title, artist: it.artist, thumb: it.thumb,
+           duration: it.duration, pending: true, src: "" };
+}
+// Descarcă o piesă „pending” o singură dată (promisiunea e ținută pe obiect) și o pune în locul ei în coadă.
+function resolvePending(item) {
+  if (!item._fetch) {
+    item._fetch = api("api/fetch", { yt_id: item.yt_id })
+      .then(({ song }) => {
+        for (const list of [queue, ordered]) {
+          for (let i = 0; i < list.length; i++) if (list[i] === item) list[i] = song;
+        }
+        if (queueSheetOpen()) drawQueue();
+        return song;
+      })
+      .catch(() => null);
+  }
+  return item._fetch;
+}
+async function startPending(item, opts) {
+  current = item;
+  renderNowPlaying(item);                      // titlul și coperta apar imediat
+  audio.pause();
+  markPlaying();
+  toast(T("fetching"), 2000);
+  const song = await resolvePending(item);
+  if (current !== item) return;                // între timp ai pornit altceva
+  if (song) return startTrack(song, { ...opts, crossfade: 0 });
+  toast(T("fetch_failed"));                    // nu s-a putut descărca → o scoatem și mergem mai departe
+  const k = queue.indexOf(item);
+  if (k >= 0) queue.splice(k, 1);
+  const o = ordered.indexOf(item);
+  if (o >= 0) ordered.splice(o, 1);
+  if (k >= 0 && k < queue.length) { qi = k; startTrack(queue[k], opts); }
+  else stopPlayer();
+}
+async function startRadio(song) {
+  haptic();
+  toast(T("radio_loading"), 2500);
+  let data;
+  try { data = await api("api/radio", { id: song.id }); }
+  catch (e) { return toast(e.message); }
+  const rest = [...data.library, ...data.online.map(pendingItem)];
+  if (!rest.length) return toast(T("radio_none"));
+  const name = T("radio_name", { t: song.title });
+  if (current && current.id === song.id) {     // cântă deja → înlocuim ce urmează
+    queue = [current, ...rest];
+    ordered = queue.slice();
+    qi = 0;
+    queueSource = null;
+    queueName = name;
+    $("npCtx").textContent = name;
+    queueChanged();
+  } else {
+    play(song, [song, ...rest], name);
+  }
+  hapticOk();
+  toast(T("radio_added", { n: rest.length }), 2500);
+}
+
+// ---------------- redare: două elemente <audio> (preîncărcare + crossfade)
+let pre = null;          // { song, el }: piesa următoare, deja încărcată în celălalt element
+let fadingEl = null;     // elementul vechi, care se stinge în timpul unui crossfade
+
+function stopEl(el) {
+  el.pause();
+  el.removeAttribute("src");
+  el.load();
+  rampEl(el, 1);
+}
+function preloadNext() {
+  const next = peekNext();
+  const el = otherEl();
+  if (!next || next.pending || el === fadingEl || (pre && pre.song === next && pre.el === el)) return;
+  pre = { song: next, el };
+  el.preload = "auto";
+  el.src = next.src;
+  rampEl(el, 1);
+}
+function dropPreload() {
+  if (pre && pre.el !== audio && pre.el !== fadingEl) { pre.el.removeAttribute("src"); pre.el.load(); }
+  pre = null;
+}
+
+function startTrack(song, opts = {}) {
+  if (song.pending) return startPending(song, opts);
+  const { autoplay = true, position = 0, crossfade = 0 } = opts;
+  current = song;
+  playCounted = false;
+  if (autoplay) ensureAudioGraph();
+  const prev = audio;
+  const xf = crossfade > 0 && !!nodes && !prev.paused && !fadingEl;
+  let el = prev;
+  if (pre && pre.song === song) el = pre.el;   // gata încărcată → pornește instant
+  else if (xf) el = otherEl();
+  pre = null;
+  if (el !== prev) {
+    audio = el;
+    if (xf) {
+      fadingEl = prev;
+      rampEl(prev, 0, crossfade);
+      setTimeout(() => { if (fadingEl === prev) { stopEl(prev); fadingEl = null; } }, crossfade * 1000 + 300);
+    } else {
+      stopEl(prev);
+      fadingEl = null;
+    }
+  } else if (fadingEl) {
+    stopEl(fadingEl);
+    fadingEl = null;
+  }
+  if (el.getAttribute("src") !== song.src || el.error) el.src = song.src;
+  el.preload = autoplay ? "auto" : "metadata";
+  el.playbackRate = sound.rate;
+  el.preservesPitch = true;
+  if (!nodes) el.volume = masterVolume();
+  rampEl(el, xf ? 0 : 1);
+  if (xf) rampEl(el, 1, crossfade);
+  if (position > 0) {
+    const seek = () => { try { el.currentTime = position; } catch (e) {} };
+    if (el.readyState >= 1) seek(); else el.addEventListener("loadedmetadata", seek, { once: true });
+  }
+  if (autoplay) el.play().catch(() => {});
+  renderNowPlaying(song);
+  markPlaying();
+  updatePosition(true);
+  if (queueSheetOpen()) drawQueue();
+  saveState();
+}
+
+function renderNowPlaying(song) {
+  applyColor(song);
+  paintLike();
+  if ($("lyr").classList.contains("open")) loadLyrics();
+  for (const [cov, t, a] of [[$("miniCover"), $("miniTitle"), $("miniArtist")], [$("npCover"), $("npTitle"), $("npArtist")]]) {
+    paintCover(cov, song.thumb, song.artist + song.title, song.artist || song.title);
+    t.textContent = song.title; a.textContent = song.artist;
+  }
+  setBlurBg($("npBg"), song.thumb, song.artist + song.title);
+  $("npCtx").textContent = queueName || T("library");
+  $("mini").classList.add("show");
+  document.body.classList.add("has-player");
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: song.title, artist: song.artist, album: queueName || "",
+      artwork: song.thumb ? [{ src: song.thumb, sizes: "320x320", type: "image/jpeg" }] : [],
+    });
+  }
+}
+function stopPlayer() {
+  for (const p of players) stopEl(p);
+  pre = null; fadingEl = null; current = null;
+  queue = []; ordered = []; qi = -1; queueSource = null;
+  cancelSleep();
+  applyColor(null);
+  $("mini").classList.remove("show"); document.body.classList.remove("has-player"); closeNp();
+  markPlaying();
+  saveState(true);
+}
+function togglePlay() {
+  if (!current) return;
+  haptic();
+  ensureAudioGraph();
+  audio.paused ? audio.play().catch(() => {}) : audio.pause();
+}
+function paintModes() {
+  $("plShuffleBtn").classList.toggle("on", shuffle);
+  $("npShuffle").classList.toggle("on", shuffle);
+  $("npRepeat").classList.toggle("on", repeat !== "off");
+  $("npRepeat").querySelector(".one").hidden = repeat !== "one";
+}
+function toggleShuffle() {
+  shuffle = !shuffle;
+  haptic();
+  if (current) {
+    if (shuffle) {
+      queue = shuffled(ordered, current);
+      qi = 0;
+    } else {                                   // înapoi la ordinea originală, din poziția piesei curente
+      queue = ordered.slice();
+      qi = queue.indexOf(current);
+      if (qi < 0) { queue.unshift(current); ordered.unshift(current); qi = 0; }
+    }
+  }
+  paintModes();
+  queueChanged();
+  toast(T(shuffle ? "shuffle_on" : "shuffle_off"), 1400);
+}
+function cycleRepeat() {
+  repeat = repeat === "off" ? "all" : repeat === "all" ? "one" : "off";
+  haptic();
+  paintModes();
+  dropPreload();
+  saveState();
+  toast(T("repeat_" + repeat), 1400);
+}
+
+onAudio("play", () => { markPlaying(); updatePosition(true); });
+onAudio("pause", () => { markPlaying(); updatePosition(true); saveState(); });
+onAudio("ended", () => {
+  if (sleepTimer.mode === "track") return finishSleep();
+  if (repeat === "one") { audio.currentTime = 0; audio.play().catch(() => {}); return; }
+  step(1, true);
+});
+let seeking = false;
+onAudio("timeupdate", () => {
+  const d = audio.duration, c = audio.currentTime;
+  $("npCur").textContent = fmt(c);
+  $("npDur").textContent = fmt(d);
+  const p = d ? (c / d) * 100 : 0;
+  $("miniBar").style.width = p + "%";
+  if (!seeking && d) { $("npSeek").value = p * 10; fillSlider($("npSeek")); }
+  updatePosition();
+  saveState();
+  if (!isFinite(d) || audio.paused) return;
+  const left = d - c;
+  if (left < 45) {                             // piesă „Radio” încă nedescărcată → o descarcă de acum
+    const next = peekNext();
+    if (next && next.pending) resolvePending(next);
+  }
+  if (left < 12) preloadNext();                // ~10 s înainte de final: următoarea se încarcă deja
+  const upcoming = peekNext();
+  if (sound.xfade > 0 && nodes && !fadingEl && left <= sound.xfade && left > 0.5 && upcoming && !upcoming.pending) {
+    step(1, true, { crossfade: left });
+  }
+});
+onAudio("error", () => {
+  if (!current || !audio.getAttribute("src")) return;
+  toast(T("too_big"), 3500);
+  sendToChat(current, true);
+});
+onAudio("loadedmetadata", () => updatePosition(true));
+onAudio("seeked", () => { updatePosition(true); saveState(); });
+onAudio("ratechange", () => updatePosition(true));
+$("npSeek").addEventListener("input", () => { seeking = true; fillSlider($("npSeek")); });
+$("npSeek").addEventListener("change", () => {
+  if (audio.duration) audio.currentTime = ($("npSeek").value / 1000) * audio.duration;
+  seeking = false;
+});
+
+// ---------------- ecranul „Urmează” (coada), cu reordonare prin tragere
+let queueBody = null;
+function queueSheetOpen() { return !!(queueBody && queueBody.isConnected); }
+function qHead(left, right) {
+  const h = document.createElement("div");
+  h.className = "q-head";
+  const a = document.createElement("span"); a.textContent = left;
+  const b = document.createElement("span"); b.textContent = right || "";
+  h.append(a, b);
+  return h;
+}
+function openQueue() {
+  if (!current) return;
+  queueBody = document.createElement("div");
+  drawQueue();
+  openSheet({ title: T("queue_title"), body: queueBody });
+}
+const QUEUE_SHOWN = 200;
+function drawQueue() {
+  const body = queueBody;
+  body.replaceChildren();
+  const nowUl = document.createElement("ul");
+  nowUl.className = "rows";
+  const nowLi = songRow(current, { onClick: () => togglePlay() });
+  nowLi.classList.add("playing");
+  nowLi.classList.toggle("paused", audio.paused);
+  nowUl.append(nowLi);
+  const upcoming = queue.slice(qi + 1);
+  body.append(qHead(T("now_playing"), queueName || T("library")), nowUl,
+              qHead(T("up_next"), I18N[lang].songs(upcoming.length)));
+  if (!upcoming.length) {
+    const e = document.createElement("div"); e.className = "q-empty"; e.textContent = T("queue_empty");
+    body.append(e);
+    return;
+  }
+  const ul = document.createElement("ul");
+  ul.className = "rows q-list";
+  const indexOf = (li) => qi + 1 + [...ul.children].indexOf(li);
+  for (const song of upcoming.slice(0, QUEUE_SHOWN)) {
+    const box = document.createElement("div");
+    box.className = "order";
+    const grip = document.createElement("button");
+    grip.className = "icon-btn grip";
+    setIcon(grip, "grip");
+    grip.onclick = (e) => e.stopPropagation();
+    let li;
+    box.append(iconButton("x", "rm", () => removeFromQueue(indexOf(li))), grip);
+    li = songRow(song, { right: box, onClick: () => { haptic(); qi = indexOf(li); startTrack(queue[qi]); } });
+    ul.append(li);
+  }
+  enableDrag(ul, (from, to) => moveInQueue(qi + 1 + from, qi + 1 + to));
+  body.append(ul);
+}
+function enableDrag(ul, onDrop) {
+  let d = null;
+  ul.addEventListener("pointerdown", (e) => {
+    const grip = e.target.closest(".grip");
+    if (!grip || !ul.contains(grip)) return;
+    e.preventDefault();
+    const li = grip.closest("li");
+    d = { li, from: [...ul.children].indexOf(li), id: e.pointerId };
+    try { grip.setPointerCapture(e.pointerId); } catch (err) {}
+    li.classList.add("dragging");
+    haptic();
+  });
+  ul.addEventListener("pointermove", (e) => {
+    if (!d || e.pointerId !== d.id) return;
+    e.preventDefault();
+    const rows = [...ul.children].filter((r) => r !== d.li);
+    const before = rows.find((r) => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+    if (before) { if (d.li.nextElementSibling !== before) ul.insertBefore(d.li, before); }
+    else if (ul.lastElementChild !== d.li) ul.append(d.li);
+    const sc = ul.closest(".sheet");          // derulare automată lângă marginile foii
+    if (sc) {
+      const r = sc.getBoundingClientRect();
+      if (e.clientY < r.top + 70) sc.scrollTop -= 12;
+      else if (e.clientY > r.bottom - 70) sc.scrollTop += 12;
+    }
+  });
+  const end = (e) => {
+    if (!d || e.pointerId !== d.id) return;
+    const to = [...ul.children].indexOf(d.li), from = d.from;
+    d.li.classList.remove("dragging");
+    d = null;
+    if (to !== from) { haptic("medium"); onDrop(from, to); }
+  };
+  ul.addEventListener("pointerup", end);
+  ul.addEventListener("pointercancel", end);
+}
+$("npQueue").onclick = openQueue;
+
+// ---------------- timer de somn: 15/30/45/60 min sau la sfârșitul piesei; volumul scade lin ~10 s
+const SLEEP_FADE = 10;
+const sleepTimer = { mode: null, minutes: 0, until: 0, tick: null, fading: false, fadeIv: null, fadeTo: null };
+function openSleepSheet() {
+  const items = [15, 30, 45, 60].map((m) => ({
+    ic: "moon", text: T("sleep_min", { n: m }), tick: sleepTimer.mode === "min" && sleepTimer.minutes === m,
+    run: () => setSleep(m),
+  }));
+  items.push({ ic: "music", text: T("sleep_track"), tick: sleepTimer.mode === "track", run: () => setSleep("track") });
+  if (sleepTimer.mode) {
+    items.push({ ic: "x", text: T("sleep_off"), danger: true, run: () => { cancelSleep(); toast(T("sleep_cancelled")); } });
+  }
+  openSheet({ title: T("sleep_title"), items });
+}
+function setSleep(m) {
+  cancelSleep();
+  if (m === "track") {
+    sleepTimer.mode = "track";
+    dropPreload();
+    toast(T("sleep_set_track"));
+  } else {
+    Object.assign(sleepTimer, { mode: "min", minutes: m, until: Date.now() + m * 60000 });
+    toast(T("sleep_set", { n: m }));
+  }
+  sleepTimer.tick = setInterval(sleepTick, 1000);
+  hapticOk();
+  sleepTick();
+}
+function cancelSleep() {
+  clearInterval(sleepTimer.tick);
+  if (sleepTimer.fading) {
+    clearInterval(sleepTimer.fadeIv);
+    clearTimeout(sleepTimer.fadeTo);
+    applySound();                              // volumul revine la normal
+  }
+  Object.assign(sleepTimer, { mode: null, minutes: 0, until: 0, tick: null, fading: false, fadeIv: null, fadeTo: null });
+  paintSleep();
+}
+function paintSleep() {
+  $("npSleep").classList.toggle("on", !!sleepTimer.mode);
+  const lbl = $("npSleepLbl");
+  if (sleepTimer.mode === "min") lbl.textContent = fmt(Math.max(0, (sleepTimer.until - Date.now()) / 1000));
+  else if (sleepTimer.mode === "track") lbl.textContent = T("sleep_end_short");
+  else lbl.textContent = T("sleep");
+}
+function sleepTick() {
+  paintSleep();
+  if (!sleepTimer.mode || sleepTimer.fading) return;
+  const left = sleepTimer.mode === "min"
+    ? (sleepTimer.until - Date.now()) / 1000
+    : (isFinite(audio.duration) && !audio.paused ? audio.duration - audio.currentTime : Infinity);
+  if (left <= SLEEP_FADE) startSleepFade(Math.max(0.5, left));
+}
+function startSleepFade(secs) {
+  sleepTimer.fading = true;
+  if (nodes) {
+    const g = nodes.gain.gain, t = actx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(0, t + secs);
+  } else {
+    const start = audio.volume, t0 = Date.now();
+    sleepTimer.fadeIv = setInterval(() => {
+      const k = Math.min(1, (Date.now() - t0) / (secs * 1000));
+      for (const p of players) p.volume = start * (1 - k);
+    }, 200);
+  }
+  sleepTimer.fadeTo = setTimeout(finishSleep, secs * 1000);
+}
+function finishSleep() {
+  for (const p of players) p.pause();
+  cancelSleep();
+}
+$("npSleep").onclick = openSleepSheet;
+
+// ---------------- ecranul blocat / căști: poziția și butoanele (MediaSession)
+let lastPosUpdate = 0;
+function updatePosition(force = false) {
+  const ms = navigator.mediaSession;
+  if (!ms || !ms.setPositionState) return;
+  const now = Date.now();
+  if (!force && now - lastPosUpdate < 1000) return;   // max ~1/s
+  lastPosUpdate = now;
+  const d = audio.duration;
+  if (!current || !isFinite(d) || d <= 0) return;
+  try {
+    ms.setPositionState({ duration: d, position: Math.max(0, Math.min(audio.currentTime, d)), playbackRate: audio.playbackRate || 1 });
+  } catch (e) {}
+}
+function seekTo(t) {
+  if (!isFinite(audio.duration)) return;
+  audio.currentTime = Math.max(0, Math.min(t, audio.duration - 0.25));
+  updatePosition(true);
+}
+
+// ---------------- reluare de unde ai rămas (Telegram CloudStorage, cu rezervă în localStorage)
+const STATE_KEY = "player_state";
+const cloud = tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") ? tg.CloudStorage : null;
+let lastSave = 0, saveTimer = null, restoring = false;
+
+function snapshot() {
+  const base = { v: 1, t: Date.now(), sh: shuffle, rp: repeat, snd: sound };
+  if (!current || current.pending) return base;
+  // CloudStorage primește max 4096 caractere → păstrăm o fereastră din coadă în jurul piesei curente.
+  // Piesele „Radio” încă nedescărcate (pending) nu au id în bibliotecă → nu se salvează.
+  const saved = (list) => list.filter((s) => !s.pending);
+  for (let n = 300; n >= 5; n = Math.floor(n / 2)) {
+    const back = Math.floor(n / 10);
+    const start = Math.max(0, qi - back);
+    const win = saved(queue.slice(start, start + n));
+    const st = { ...base, id: current.id, pos: Math.floor(audio.currentTime || 0), name: queueName,
+                 q: win.map((s) => s.id), qi: win.indexOf(current) };
+    if (shuffle) {
+      const k = Math.max(0, ordered.indexOf(current) - back);
+      st.o = saved(ordered.slice(k, k + n)).map((s) => s.id);
+    }
+    if (JSON.stringify(st).length < 3900) return st;
+  }
+  return { ...base, id: current.id, pos: Math.floor(audio.currentTime || 0), name: queueName, q: [current.id], qi: 0 };
+}
+function saveState(force = false) {
+  if (restoring) return;
+  const now = Date.now();
+  if (!force && now - lastSave < 5000) {           // max o salvare la 5 s
+    if (!saveTimer) saveTimer = setTimeout(() => { saveTimer = null; saveState(true); }, 5000 - (now - lastSave));
+    return;
+  }
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  lastSave = now;
+  let json;
+  try { json = JSON.stringify(snapshot()); } catch (e) { return; }
+  try { localStorage.setItem(STATE_KEY, json); } catch (e) {}
+  if (cloud) { try { cloud.setItem(STATE_KEY, json, () => {}); } catch (e) {} }
+}
+window.addEventListener("pagehide", () => saveState(true));
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveState(true); });
+
+function readState() {
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(STATE_KEY) || "null"); } catch (e) {}
+  if (!cloud) return Promise.resolve(local);
+  return new Promise((resolve) => {
+    const pick = (c) => resolve(c && (!local || (c.t || 0) >= (local.t || 0)) ? c : local);   // cea mai nouă
+    const timer = setTimeout(() => pick(null), 1500);
+    try {
+      cloud.getItem(STATE_KEY, (err, val) => {
+        clearTimeout(timer);
+        let c = null;
+        try { c = !err && val ? JSON.parse(val) : null; } catch (e) {}
+        pick(c);
+      });
+    } catch (e) { clearTimeout(timer); pick(null); }
+  });
+}
+async function restoreState() {
+  const st = await readState();
+  if (!st || st.v !== 1) return;
+  restoring = true;
+  try {
+    if (st.snd && typeof st.snd === "object") { Object.assign(sound, st.snd); applySound(); }
+    if (typeof st.sh === "boolean") shuffle = st.sh;
+    if (["off", "all", "one"].includes(st.rp)) repeat = st.rp;
+    paintModes();
+    if (!Number.isInteger(st.id) || !Array.isArray(st.q) || current) return;
+    const ids = [...new Set([st.id, ...st.q, ...(st.o || [])])].filter(Number.isInteger).slice(0, 700);
+    const byId = new Map((await api("api/songs/batch", { ids })).songs.map((s) => [s.id, s]));
+    const song = byId.get(st.id);
+    if (!song || current) return;              // ștearsă între timp / ai pornit deja altceva
+    queue = st.q.map((id) => byId.get(id)).filter(Boolean);
+    let k = queue[st.qi] === song ? st.qi : queue.indexOf(song);
+    if (k < 0) { queue.unshift(song); k = 0; }
+    qi = k;
+    ordered = Array.isArray(st.o) ? st.o.map((id) => byId.get(id)).filter(Boolean) : queue.slice();
+    if (!ordered.includes(song)) ordered.unshift(song);
+    queueName = st.name || "";
+    queueSource = null;
+    startTrack(song, { autoplay: false, position: st.pos || 0 });   // în pauză, fără autoplay
+  } catch (e) {
+  } finally {
+    restoring = false;
+  }
+}
+
+$("miniPlay").onclick = (e) => { e.stopPropagation(); togglePlay(); };
+$("miniNext").onclick = (e) => { e.stopPropagation(); haptic(); step(1); };
+$("miniOpen").onclick = () => openNp();
+$("npPlay").onclick = togglePlay;
+$("npPrev").onclick = () => { haptic(); audio.currentTime > 3 ? (audio.currentTime = 0) : step(-1); };
+$("npNext").onclick = () => { haptic(); step(1); };
+$("npShuffle").onclick = toggleShuffle;
+$("npRepeat").onclick = cycleRepeat;
+$("npClose").onclick = () => popBack();
+$("npSend").onclick = () => current && sendToChat(current);
+$("npAddPl").onclick = () => current && pickPlaylist(current);
+$("npMore").onclick = () => current && songActions(current, {});
+
+// ================================================================ versuri (LRCLIB)
+const lyricsCache = {};          // song_id -> { synced, plain, instrumental }
+let lyrLines = [], lyrActive = -1, lyrToken = 0;
+
+function parseLrc(text) {
+  const out = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const stamps = [...raw.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];
+    if (!stamps.length) continue;
+    const words = raw.replace(/\[[^\]]*\]/g, "").trim();
+    for (const m of stamps) out.push({ t: Number(m[1]) * 60 + Number(m[2].replace(":", ".")), text: words });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+function lyrMessage(key) {
+  const d = document.createElement("div"); d.className = "msg"; d.textContent = T(key);
+  $("lyrBody").replaceChildren(d);
+}
+async function loadLyrics() {
+  if (!current) return;
+  const song = current, token = ++lyrToken;
+  $("lyrTitle").textContent = song.artist + " – " + song.title;
+  setBlurBg($("lyrBg"), song.thumb, song.artist + song.title);
+  lyrLines = []; lyrActive = -1;
+  $("lyrBody").scrollTop = 0;
+  let data = lyricsCache[song.id];
+  if (!data) {
+    $("lyrBody").innerHTML = '<div class="msg"><span class="spin"></span></div>';
+    const dur = isFinite(audio.duration) ? "?duration=" + Math.round(audio.duration) : "";
+    try { data = lyricsCache[song.id] = await api("api/lyrics/" + song.id + dur); }
+    catch (e) { if (token === lyrToken) lyrMessage("lyrics_failed"); return; }
+  }
+  if (token !== lyrToken) return;
+  if (data.synced) {
+    lyrLines = parseLrc(data.synced);
+    $("lyrBody").replaceChildren(...lyrLines.map((line) => {
+      const p = document.createElement("p");
+      if (line.text) p.textContent = line.text; else { p.className = "gap"; p.textContent = "♪"; }
+      p.onclick = () => { audio.currentTime = line.t; if (audio.paused) togglePlay(); };
+      return p;
+    }));
+    syncLyrics();
+  } else if (data.plain) {
+    const pre = document.createElement("pre"); pre.textContent = data.plain;
+    $("lyrBody").replaceChildren(pre);
+  } else {
+    lyrMessage(data.instrumental ? "lyrics_instrumental" : "lyrics_none");
+  }
+}
+function syncLyrics() {
+  if (!lyrLines.length || !$("lyr").classList.contains("open")) return;
+  const now = audio.currentTime + 0.25;
+  let i = -1;
+  while (i + 1 < lyrLines.length && lyrLines[i + 1].t <= now) i++;
+  if (i === lyrActive) return;
+  const ps = $("lyrBody").children;
+  const old = $("lyrBody").querySelector("p.on");
+  if (old) old.classList.remove("on");
+  lyrActive = i;
+  if (ps[i]) {
+    ps[i].classList.add("on");
+    const body = $("lyrBody");
+    body.scrollTop = ps[i].offsetTop - body.clientHeight * 0.38;
+  }
+}
+onAudio("timeupdate", syncLyrics);
+onAudio("seeked", () => { lyrActive = -2; syncLyrics(); });
+function openLyrics() {
+  if (!current) return;
+  haptic();
+  $("lyr").classList.add("open");
+  loadLyrics();
+  pushBack(closeLyrics);
+}
+function closeLyrics() { $("lyr").classList.remove("open"); lyrToken++; }
+$("npLyrics").onclick = openLyrics;
+$("lyrClose").onclick = () => popBack();
+$("lyrPlay").onclick = togglePlay;
+
+function openNp() {
+  if (!current) return;
+  haptic();
+  $("np").classList.add("open");
+  paintVolume();
+  pushBack(closeNp);
+}
+function closeNp() { $("np").classList.remove("open"); closeLyrics(); }
+
+if ("mediaSession" in navigator) {
+  // unele browsere nu știu toate acțiunile și aruncă eroare → le setăm pe rând
+  const setAction = (action, fn) => { try { navigator.mediaSession.setActionHandler(action, fn); } catch (e) {} };
+  setAction("play", () => { ensureAudioGraph(); audio.play().catch(() => {}); });
+  setAction("pause", () => audio.pause());
+  setAction("stop", () => audio.pause());
+  setAction("previoustrack", () => (audio.currentTime > 3 ? seekTo(0) : step(-1)));
+  setAction("nexttrack", () => step(1));
+  setAction("seekto", (d) => {
+    if (d.fastSeek && audio.fastSeek) { audio.fastSeek(d.seekTime); updatePosition(true); } else seekTo(d.seekTime);
+  });
+  setAction("seekbackward", (d) => seekTo(audio.currentTime - (d.seekOffset || 10)));
+  setAction("seekforward", (d) => seekTo(audio.currentTime + (d.seekOffset || 10)));
+}
+
+// ================================================================ culoarea copertei în player
+function hexToHsl(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min, s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const hsl = (h, s, l) => `hsl(${Math.round(h)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%)`;
+function themeIsDark() {
+  const m = getComputedStyle(document.body).backgroundColor.match(/\d+(\.\d+)?/g);
+  if (!m) return true;
+  const [r, g, b] = m.map(Number);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
+}
+// Fundalul se închide (temă întunecată) sau se deschide (temă luminoasă) destul cât textul să rămână
+// lizibil (contrast ≥ ~7:1 cu textul temei); accentul e varianta mai vie a aceleiași nuanțe.
+function applyColor(song) {
+  const root = document.documentElement.style;
+  if (!song || !song.color || !/^#[0-9a-f]{6}$/i.test(song.color)) {
+    root.removeProperty("--np-c"); root.removeProperty("--np-a");
+    return;
+  }
+  const [h, s, l] = hexToHsl(song.color);
+  const dark = themeIsDark();
+  root.setProperty("--np-c", hsl(h, Math.min(s, 0.7), dark ? clamp(l, 0.16, 0.28) : clamp(l, 0.8, 0.9)));
+  if (s < 0.12) root.removeProperty("--np-a");      // copertă gri → accentul temei
+  else root.setProperty("--np-a", hsl(h, clamp(s, 0.45, 0.85), dark ? clamp(l, 0.58, 0.7) : clamp(l, 0.3, 0.42)));
+}
+
+// ================================================================ gesturi pe player
+// mini-player: glisare stânga = următoarea, dreapta = anterioara
+horizontalSwipe($("miniOpen"), {
+  onSwipe: (dir) => { if (!current) return; haptic("medium"); step(dir < 0 ? 1 : -1); },
+});
+// playerul mare: tragere în jos (de pe copertă / titlu / bara de sus) = închidere
+(function npDragDown() {
+  const np = $("np");
+  let s = null;
+  np.addEventListener("pointerdown", (e) => {
+    if (e.button || !np.classList.contains("open") || e.target.closest("button, input")) return;
+    if (!e.target.closest(".np-top, .np-cover, .np-title")) return;
+    s = { y: e.clientY, t: Date.now(), id: e.pointerId, dy: 0, active: false };
+  });
+  np.addEventListener("pointermove", (e) => {
+    if (!s || e.pointerId !== s.id) return;
+    const dy = e.clientY - s.y;
+    if (!s.active) {
+      if (dy < 10) return;
+      s.active = true;
+      try { np.setPointerCapture(e.pointerId); } catch (err) {}
+      np.classList.add("dragging");
+    }
+    s.dy = Math.max(0, dy);
+    if (!reduceMotion.matches) np.style.transform = `translateY(${s.dy}px)`;
+  });
+  const end = (e) => {
+    if (!s || e.pointerId !== s.id) return;
+    const { dy, t, active } = s;
+    s = null;
+    np.classList.remove("dragging");
+    np.style.transform = "";             // închiderea / revenirea pornesc din poziția degetului
+    if (!active) return;
+    swallowClick(np);
+    const fast = dy / Math.max(1, Date.now() - t) > 0.6;
+    if (dy > 130 || (dy > 50 && fast)) { haptic("medium"); popBack(); }
+  };
+  np.addEventListener("pointerup", end);
+  np.addEventListener("pointercancel", end);
+})();
+
+// ================================================================ ecran complet + ecranul principal (Telegram 8.0+)
+const tg8 = !!(tg && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0"));
+if (tg8 && typeof tg.requestFullscreen === "function") {
+  const paintFull = () => setIcon($("npFull"), tg.isFullscreen ? "minimize" : "maximize");
+  $("npFull").hidden = false;
+  paintFull();
+  $("npFull").onclick = () => { haptic(); tg.isFullscreen ? tg.exitFullscreen() : tg.requestFullscreen(); };
+  tg.onEvent("fullscreenChanged", paintFull);
+  tg.onEvent("fullscreenFailed", () => toast(T("fullscreen_failed")));
+}
+function paintHomeRow() {
+  if (!tg8 || typeof tg.addToHomeScreen !== "function") return;
+  const show = (status) => {
+    $("homeRow").hidden = status === "unsupported";
+    const added = status === "added";
+    $("homeLbl").textContent = T(added ? "home_added" : "home_screen");
+    $("homeBtn").style.opacity = added ? ".55" : "";
+    $("homeBtn").onclick = added ? null : () => { haptic(); tg.addToHomeScreen(); };
+  };
+  try { tg.checkHomeScreenStatus(show); } catch (e) { show("unknown"); }
+}
+if (tg8 && typeof tg.addToHomeScreen === "function") {
+  tg.onEvent("homeScreenAdded", () => { hapticOk(); toast(T("home_done")); paintHomeRow(); });
+}
+
+// ================================================================ distribuirea unui playlist
+function playlistLink(id) {
+  const bot = me && me.bot_username;
+  if (!bot) return null;
+  return me.share_mode === "startapp" ? `https://t.me/${bot}?startapp=pl_${id}` : `https://t.me/${bot}?start=pl_${id}`;
+}
+function sharePlaylist() {
+  if (!openPl) return;
+  const pl = openPl.playlist;
+  if (!pl.is_public && pl.mine) {
+    return confirmBox(T("share_private"), async (ok) => {
+      if (!ok) return;
+      await setVisibility(true);
+      shareLink(pl);
+    });
+  }
+  shareLink(pl);
+}
+async function shareLink(pl) {
+  const link = playlistLink(pl.id);
+  if (!link) return toast(T("server_error", { s: "me" }));
+  haptic();
+  const text = T("share_text", { t: pl.name });
+  if (tg && tg.openTelegramLink) {
+    tg.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(text));
+  } else if (navigator.share) {
+    navigator.share({ url: link, text }).catch(() => {});
+  } else {
+    try { await navigator.clipboard.writeText(link); toast(T("link_copied")); } catch (e) { toast(link, 5000); }
+  }
+}
+$("plShareBtn").onclick = sharePlaylist;
+
+// Aplicația deschisă dintr-un link de playlist: startapp=pl_<id> (Telegram) sau ?pl=<id> (butonul din chat).
+function startTarget() {
+  const params = new URLSearchParams(location.search);
+  const sp = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || params.get("startapp") || "";
+  const m = /^pl_(\d+)$/.exec(sp);
+  if (m) return Number(m[1]);
+  const q = params.get("pl");
+  return q && /^\d+$/.test(q) ? Number(q) : null;
+}
+let startOpened = false;
+function openStartTarget() {
+  const id = startTarget();
+  if (!id || startOpened) return;
+  startOpened = true;
+  showTab("playlists");
+  openPlaylist(id);
+}
+
+// ================================================================ actualizări live (SSE), cu rezervă prin polling rar
+const importsLive = new Map();   // playlist_id → ultimul „import_progress”
+let es = null, everConnected = false, fallbackTimer = null, reconnectTimer = null, reconnectDelay = 5000;
+const debounceTimers = {};
+function later(key, fn, ms = 700) { clearTimeout(debounceTimers[key]); debounceTimers[key] = setTimeout(fn, ms); }
+
+// Piese noi: le punem în capul listei, fără să pierdem ce ai derulat deja.
+async function liveSongsAdded() {
+  if (!songs) return;
+  if ($("search").value.trim() || songFilter !== "all") return;   // nu schimbăm lista în timpul unei căutări
+  try {
+    const data = await api(songsUrl("", 0));
+    const known = new Set(songs.map((s) => s.id));
+    const fresh = data.songs.filter((s) => !known.has(s.id));
+    total = data.total;
+    updateCount();
+    if (!fresh.length) return;
+    songs.unshift(...fresh);
+    if (songs.length === fresh.length) { renderSongs(); return; }   // lista era goală
+    $("list").prepend(...fresh.map(librarySongRow));
+    markPlaying();
+  } catch (e) {}
+}
+function liveSongDeleted(id) {
+  if (songs) {
+    const k = songs.findIndex((s) => s.id === id);
+    if (k >= 0) {
+      songs.splice(k, 1);
+      const li = $("list").querySelector(`li[data-id="${id}"]`);
+      if (li) li.remove();
+      if (total) { total--; updateCount(); }
+      if (!songs.length) renderSongs();
+    }
+  }
+  if (topSongs.some((s) => s.id === id)) { topSongs = topSongs.filter((s) => s.id !== id); renderTop(); }
+  if (openPl && openPl.songs.some((s) => s.id === id)) later("openPl", refreshPlaylist);
+}
+function livePlaylistChanged(d) {
+  later("playlists", () => {
+    if (playlists) loadPlaylists();
+    if (publicPls) loadPublic();
+  });
+  if (openPl && openPl.playlist.id === d.playlist_id) {
+    if (d.deleted) { if (!openPl.playlist.mine) { toast(T("not_found")); popBack(); } }
+    else later("openPl", refreshPlaylist, 900);
+  }
+}
+function renderImports() {
+  $("importCards").replaceChildren(...[...importsLive.values()].map((d) => {
+    const card = document.createElement("div");
+    card.className = "imp-card";
+    const qi = document.createElement("div"); qi.className = "qi"; qi.innerHTML = icon("download");
+    const meta = document.createElement("div"); meta.className = "meta";
+    const b = document.createElement("b"); b.textContent = T("importing", { t: d.name });
+    const s = document.createElement("span");
+    s.textContent = `${d.done}/${d.total} · ✓ ${d.ok} · ✕ ${d.fail}`;
+    const bar = document.createElement("div"); bar.className = "imp-bar";
+    const fill = document.createElement("i"); fill.style.width = (d.total ? (d.done / d.total) * 100 : 0) + "%";
+    bar.append(fill);
+    meta.append(b, s, bar);
+    card.append(qi, meta);
+    card.onclick = () => { haptic(); openPlaylist(d.playlist_id); };
+    return card;
+  }));
+}
+function liveImportProgress(d) {
+  const first = !importsLive.has(d.playlist_id);
+  importsLive.set(d.playlist_id, d);
+  renderImports();
+  if (first && playlists) loadPlaylists();               // playlistul nou apare imediat în grilă
+  if (openPl && openPl.playlist.id === d.playlist_id) later("openPl", refreshPlaylist, 1500);
+}
+function liveImportDone(d) {
+  importsLive.delete(d.playlist_id);
+  renderImports();
+  hapticOk();
+  toast(T(d.stopped ? "import_stopped_app" : "import_finished", { t: d.name, ok: d.ok, total: d.total }), 4000);
+  if (playlists) loadPlaylists();
+  if (openPl && openPl.playlist.id === d.playlist_id) refreshPlaylist();
+}
+
+// Rezervă: dacă SSE nu merge (rețea/proxy), verificăm rar, la 30 s.
+function startFallback() {
+  if (fallbackTimer) return;
+  fallbackTimer = setInterval(() => {
+    if (document.hidden) return;
+    liveSongsAdded();
+    if (playlists) loadPlaylists();
+    if (openPl) refreshPlaylist();
+  }, 30000);
+}
+function stopFallback() { clearInterval(fallbackTimer); fallbackTimer = null; }
+
+function connectEvents() {
+  if (!initData || !window.EventSource) return startFallback();
+  clearTimeout(reconnectTimer);
+  if (es) es.close();
+  es = new EventSource("api/events?init=" + encodeURIComponent(initData));
+  es.onopen = () => {
+    stopFallback();
+    reconnectDelay = 5000;
+    if (everConnected) {                       // am fost deconectați: recuperăm ce s-a schimbat între timp
+      liveSongsAdded();
+      if (playlists) loadPlaylists();
+    }
+    everConnected = true;
+  };
+  es.onerror = () => {
+    startFallback();
+    // Căderile de rețea le reîncearcă EventSource singur; dacă serverul a refuzat (ex. sesiune expirată),
+    // conexiunea e închisă definitiv → reîncercăm noi, tot mai rar (max 1 min).
+    if (es.readyState === EventSource.CLOSED) {
+      reconnectTimer = setTimeout(connectEvents, reconnectDelay);
+      reconnectDelay = Math.min(reconnectDelay * 2, 60000);
+    }
+  };
+  const on = (name, fn) => es.addEventListener(name, (e) => {
+    let d = {};
+    try { d = JSON.parse(e.data); } catch (err) {}
+    fn(d);
+  });
+  on("song_added", () => later("songs", liveSongsAdded));
+  on("song_deleted", (d) => liveSongDeleted(d.song_id));
+  on("playlist_changed", livePlaylistChanged);
+  on("import_progress", liveImportProgress);
+  on("import_done", liveImportDone);
+}
+
+// ================================================================ profil + limbă
+function renderProfile() {
+  paintHomeRow();
+  userAvatar($("pAvatar"));
+  $("pName").textContent = userName;
+  $("pUser").textContent = tgUser && tgUser.username ? "@" + tgUser.username : "";
+  $("pId").textContent = (me && me.id) || (tgUser && tgUser.id) || "–";
+  $("sAdded").textContent = me ? me.added : "–";
+  $("sTotal").textContent = me ? me.total : "–";
+  $("sPlaylists").textContent = playlists ? playlists.length : "–";
+  $("sSince").textContent = me && me.since
+    ? new Date(me.since.replace(" ", "T") + "Z").toLocaleDateString(lang, { month: "short", year: "numeric" }) : "–";
+  const ul = $("langOptions");
+  ul.replaceChildren();
+  for (const [code, [flag, label]] of Object.entries(LANGS)) {
+    const li = document.createElement("li");
+    li.className = code === lang ? "on" : "";
+    li.innerHTML = `<span class="flag">${flag}</span><span class="name">${label}</span><span class="check">${icon("check")}</span>`;
+    li.onclick = () => code !== lang && changeLang(code);
+    ul.append(li);
+  }
+}
+async function changeLang(code, firstTime = false) {
+  haptic("medium");
+  const prev = lang;
+  lang = code;
+  applyTexts();
+  try {
+    await api("api/lang", { lang: code });
+    if (me) me.lang = code;
+    if (!firstTime) toast(T("lang_saved"));
+  } catch (e) { lang = prev; applyTexts(); toast(e.message); }
+}
+function showLangPicker() {
+  const box = $("langChoices");
+  box.replaceChildren();
+  for (const [code, [flag, label]] of Object.entries(LANGS)) {
+    const b = document.createElement("button");
+    b.innerHTML = `<span class="flag">${flag}</span><span>${label}</span>`;
+    b.onclick = async () => {
+      await changeLang(code, true);
+      $("langPick").hidden = true;
+      skeletonRows($("list"), 8);
+      loadSongs(); loadPlaylists(); openStartTarget(); connectEvents();
+    };
+    box.append(b);
+  }
+  $("langPick").hidden = false;
+}
+
+// ================================================================ tab-uri
+function showTab(name) {
+  tab = name;
+  openPl = null;
+  clearBack();
+  $("sheetRoot").replaceChildren();
+  closeNp();
+  for (const s of document.querySelectorAll(".screen")) s.hidden = true;
+  $("vSongs").hidden = name !== "songs";
+  $("vPlaylists").hidden = name !== "playlists";
+  $("vPlaylist").hidden = true;
+  $("vProfile").hidden = name !== "profile";
+  for (const b of document.querySelectorAll("nav#tabs button")) b.classList.toggle("on", b.dataset.tab === name);
+  window.scrollTo(0, 0);
+  if (name === "playlists") setScope(plScope);
+  if (name === "profile") {
+    renderProfile();
+    api("api/me").then((d) => { me = d; renderProfile(); }).catch(() => {});
+    if (!playlists) loadPlaylists().then(renderProfile);
+  }
+}
+for (const b of document.querySelectorAll("nav#tabs button")) b.onclick = () => { haptic(); showTab(b.dataset.tab); };
+
+// ================================================================ start
+(async function start() {
+  renderIcons();
+  applyTexts();
+  paintVolume();
+  if (!initData) return showFatal(T("open_in_tg"));
+  try { me = await api("api/me"); } catch (e) { return showFatal(e.message); }
+  if (!me.lang) return showLangPicker();
+  lang = me.lang;
+  applyTexts();
+  skeletonRows($("list"), 8);
+  loadSongs();
+  loadPlaylists();
+  restoreState();
+  openStartTarget();
+  connectEvents();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+aiogram>=3.22,<4
+aiohttp>=3.9
+requests>=2.31
+yt-dlp[default]
+python-dotenv>=1.0
+shazamio>=0.9

@@ -1,0 +1,164 @@
+# Bot muzică Telegram (personal)
+
+Trimite-i un link (YouTube, YouTube Music, SoundCloud etc.) și primești melodia direct ca mesaj audio.
+
+Formatul: dacă sursa e deja AAC (m4a) sau MP3, e doar reîmpachetată (`-c:a copy`, fără nicio pierdere);
+altfel (opus/webm — cazul obișnuit pe YouTube) e convertită în MP3 192 kbps. Piesele lungi, care la
+192 kbps ar trece de limita Telegram de 50 MB, primesc direct bitrate-ul cel mai mare care încape
+(160 / 128 / 112 / 96 kbps), calculat din durată.
+
+## Instalare (Windows)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+copy .env.example .env    # apoi completează BOT_TOKEN și ALLOWED_USER_IDS
+.\start_bot.bat           # sau: .\.venv\Scripts\python bot.py
+```
+
+Ai nevoie de **ffmpeg** în PATH (sau setează `FFMPEG_PATH` în `.env`).
+
+Pentru YouTube, yt-dlp recomandă și un runtime JavaScript (**deno**): `winget install DenoLand.Deno`.
+Fără el, unele videoclipuri pot da erori.
+
+Nu-ți știi ID-ul de Telegram? Pornește botul și scrie-i ceva — îți răspunde cu el.
+
+## Comenzi
+
+- `/start` – instrucțiuni
+- `/istoric` – ultimele 20 de melodii, ca butoane
+- `/cauta <text>` – caută în melodiile salvate (fără diacritice, ordinea cuvintelor nu contează)
+- `/random` – o melodie aleatorie
+
+Poți trimite (sau da forward) și direct un **MP3 / fișier audio**: botul îl salvează în bibliotecă
+fără să descarce nimic (după `file_id`). Fișierele trimise „ca document” sunt reîncărcate ca audio
+(doar până la 20 MB — limită Telegram).
+
+**Recunoaștere (ca Shazam):** trimite un mesaj vocal, o video-notă sau un clip cu muzică pe fundal
+(10–15 secunde ajung). Botul recunoaște piesa cu [shazamio](https://github.com/shazamio/ShazamIO) și
+oferă butoane „Descarcă” pentru primele 3 potriviri de pe YouTube (plus piesa din bibliotecă, dacă o ai).
+
+**Radio** (în aplicație, meniul ⋯ al unei piese): pune în coadă ~20 de piese asemănătoare din mixul
+YouTube Music — întâi cele pe care le ai deja, apoi cele noi, care se descarcă abia când le vine rândul.
+
+**Rezumat lunar:** pe 1 ale lunii, fiecare utilizator primește top 5 piese și top 3 artiști din luna
+trecută (dacă botul a fost oprit pe 1, rezumatul pleacă la prima pornire până pe 7).
+
+**Sincronizarea playlisturilor importate:** o dată pe zi, playlisturile importate din Spotify, Apple
+Music, Yandex, Deezer sau YouTube sunt recitite din sursă; piesele noi se adaugă la final și primești
+un mesaj. Se oprește per playlist din aplicație: playlist → ✎ Editează → „Sincronizare zilnică”.
+Linkul sursei e cel din descrierea playlistului — dacă îl ștergi de acolo, sincronizarea se oprește.
+
+## Mod inline
+
+În orice chat scrii `@numele_botului text` și alegi melodia din bibliotecă; se trimite direct
+în chatul ăla. Funcționează doar pentru `ALLOWED_USER_IDS`.
+
+Modul inline trebuie activat o singură dată din **@BotFather**: `/setinline` → alegi botul →
+scrii un text de ajutor (ex. `Caută o melodie…`).
+
+## Aplicația din Telegram (Mini App)
+
+La pornire, botul pornește un server local (port 8080) și un tunel Cloudflare gratuit
+(`cloudflared`, instalat cu `winget install Cloudflare.cloudflared`). În chat apare butonul
+**🎵 Muzică**, care deschide aplicația: toate melodiile, căutare, player, adăugare din link,
+trimitere în chat, ștergere. Linkul tunelului se schimbă la fiecare pornire; botul actualizează
+butonul singur. Doar ID-urile din `ALLOWED_USER_IDS` au acces.
+
+În aplicație: ❤️ favorite (filtrul **Favorite**), secțiunea **Cele mai ascultate** (o ascultare
+se numără după 30 de secunde sau la final, plus fiecare trimitere în chat) și **Versuri** în player,
+de la [LRCLIB](https://lrclib.net) — sincronizate cu melodia când există. Versurile se țin în baza de date.
+
+Aplicația se actualizează singură (Server-Sent Events, `/api/events`): piesele descărcate apar
+în listă, playlisturile se schimbă la toți cei care le văd, iar un import în curs are un card cu
+bară de progres în **Playlisturi**. Dacă legătura live nu merge, aplicația verifică la 30 de secunde.
+
+Gesturi: glisare stânga/dreapta pe mini-player = piesa următoare/anterioară; tragere în jos pe
+playerul mare = închidere; glisare pe o piesă din listă = „Adaugă în coadă”. Playerul ia culoarea
+copertei (calculată pe server cu ffmpeg; pentru piesele vechi, în fundal la pornire).
+
+**Distribuire playlist** (butonul ⤴ din playlist): linkul e `t.me/<bot>?start=pl_<id>` — botul
+răspunde cu un buton care deschide aplicația direct pe playlist. Cine primește linkul trebuie să fie
+în `ALLOWED_USER_IDS`, iar playlistul trebuie să fie public (aplicația te întreabă dacă îl faci public).
+Dacă ai un domeniu fix (`WEBAPP_URL`) și l-ai setat în @BotFather ca *Main Mini App*
+(Bot Settings → Configure Mini App), linkul devine `t.me/<bot>?startapp=pl_<id>` și deschide
+aplicația direct. Cu tunelul gratuit nu merge varianta asta, pentru că linkul aplicației se
+schimbă la fiecare pornire.
+
+Biblioteca e comună: fiecare poate șterge doar melodiile adăugate de el, iar adminii
+(`ADMIN_USER_IDS` în `.env`, implicit primul ID din `ALLOWED_USER_IDS`) pot șterge orice.
+
+MP3-urile descărcate se păstrează în `cache/` (max 500 MB), ca să poată fi redate în aplicație.
+Melodiile mai vechi de peste 20 MB care nu sunt în cache nu pot fi redate în aplicație
+(limită Telegram) — sunt trimise în chat.
+
+## Import de playlisturi
+
+Trimite botului (sau lipește în aplicație → 📚 Playlisturi → ⤓ Importă playlist) un link de
+playlist / album / piesă de pe **Spotify, Apple Music, Yandex Music, Deezer**, sau un playlist
+**YouTube / YouTube Music / SoundCloud**. Botul citește lista de piese, găsește fiecare piesă pe
+YouTube (după artist, titlu și durată), o descarcă și creează un playlist nou în aplicație.
+Maximum `IMPORT_MAX` piese (implicit 1000). Playlisturile trebuie să fie publice.
+Un import lung se poate opri cu butonul **⏹ Oprește** de pe mesajul de progres; piesele
+importate până atunci rămân în playlist.
+
+### Spotify: playlisturi întregi
+
+Fără chei API, de pe Spotify se citesc doar primele 100 de piese (din pagina publică). Pentru tot playlistul:
+
+1. Intră pe [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) → **Create app**.
+   La *Redirect URI* pune exact `http://127.0.0.1:8888/callback` și bifează **Web API**.
+2. Copiază *Client ID* și *Client secret* în `.env` (`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`).
+3. Rulează o singură dată, cu botul oprit sau pornit:
+
+   ```powershell
+   .\.venv\Scripts\python spotify_login.py
+   ```
+
+   Se deschide browserul; loghează-te în Spotify și apasă **Agree**. Scriptul salvează
+   `spotify_token.json`, pe care botul îl reînnoiește singur de acum încolo.
+
+Limitare Spotify: prin API se pot citi complet doar playlisturile tale (create de contul cu care
+te-ai logat) și albumele. Pentru playlisturile altora sau cele editoriale Spotify, botul folosește
+pagina publică (primele 100 de piese). Dacă `spotify_token.json` lipsește sau e stricat, la fel.
+
+## Pornire (și pornire automată cu Windows)
+
+Dublu-click pe **`start_bot.bat`**. Scriptul oprește întâi o eventuală copie care rulează deja,
+pornește botul și, dacă botul se oprește din cauza unei erori (fără internet, căderea
+procesului etc.), îl repornește singur după 15 secunde. Jurnalul e în `logs\bot.log`.
+
+### Task Scheduler (pornește singur la logarea în Windows)
+
+Varianta rapidă — în PowerShell (înlocuiește calea dacă ai mutat folderul):
+
+```powershell
+schtasks /Create /TN "Bot muzica Telegram" /SC ONLOGON /DELAY 0000:30 /RL LIMITED /F `
+  /TR "\"E:\tg miusic bot\start_bot.bat\""
+```
+
+Sau din interfață: **Win + R** → `taskschd.msc` → **Create Task…**
+
+1. **General**: nume `Bot muzica Telegram`; *Run only when user is logged on*.
+2. **Triggers** → New → *At log on* (opțional *Delay task for: 30 seconds*, ca să apuce să pornească internetul).
+3. **Actions** → New → *Start a program*: `E:\tg miusic bot\start_bot.bat`, iar la *Start in*: `E:\tg miusic bot`.
+4. **Conditions**: debifează *Start the task only if the computer is on AC power* (pentru laptop).
+5. **Settings**: bifează *If the task fails, restart every 1 minute* (de 3 ori) și **debifează**
+   *Stop the task if it runs longer than 3 days*.
+
+De verificat: `schtasks /Run /TN "Bot muzica Telegram"` îl pornește imediat;
+`schtasks /Delete /TN "Bot muzica Telegram" /F` îl scoate de la pornire.
+
+## Întreținere
+
+- **Backup zilnic**: botul face o copie a bazei (`songs.db`) în `backups\songs-AAAA-LL-ZZ.db`
+  o dată pe zi (prima oară la ~15 s după pornire) și păstrează ultimele 7. Ca să restaurezi:
+  oprește botul, șterge `songs.db-wal` și `songs.db-shm` (dacă există) și copiază backup-ul peste
+  `songs.db`. Baza rulează în modul WAL, de aceea apar cele două fișiere în plus lângă ea.
+- **yt-dlp**: la pornire (și apoi la fiecare 6 ore) botul verifică în fundal dacă pe PyPI e o
+  versiune nouă și le scrie adminilor (`ADMIN_USER_IDS`). YouTube se schimbă des; dacă descărcările
+  încep să eșueze, actualizează și repornește botul:
+
+```powershell
+.\.venv\Scripts\pip install -U "yt-dlp[default]"
+```

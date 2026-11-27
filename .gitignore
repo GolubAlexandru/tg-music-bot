@@ -1,0 +1,16 @@
+.env
+.venv/
+__pycache__/
+songs.db
+songs.db-wal
+songs.db-shm
+cache/
+cookies.txt
+spotify_token.json
+spotify_token.tmp
+backups/
+logs/
+bot.lock
+*.part
+*.dl
+.pytest_cache/

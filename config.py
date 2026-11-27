@@ -1,0 +1,69 @@
+"""Setările botului, citite din fișierul .env."""
+
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
+
+
+def _fail(msg: str) -> None:
+    print(f"[EROARE CONFIG] {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+if not BOT_TOKEN:
+    _fail("Lipsește BOT_TOKEN în fișierul .env.")
+
+def _parse_ids(name: str) -> list[int]:
+    """Lista de ID-uri dintr-o variabilă .env, în ordinea în care sunt scrise."""
+    try:
+        return [int(x) for x in re.split(r"[,\s;]+", os.getenv(name, "")) if x]
+    except ValueError:
+        _fail(f"{name} trebuie să conțină doar numere, separate prin virgulă.")
+
+
+_allowed = _parse_ids("ALLOWED_USER_IDS")
+ALLOWED_USER_IDS = set(_allowed)
+if not ALLOWED_USER_IDS:
+    print("[ATENȚIE] ALLOWED_USER_IDS e gol: botul va răspunde oricui doar cu ID-ul lui.")
+
+# Adminii pot șterge orice melodie din bibliotecă (ceilalți doar ce au adăugat ei).
+# Implicit: primul ID din ALLOWED_USER_IDS.
+ADMIN_USER_IDS = set(_parse_ids("ADMIN_USER_IDS")) or set(_allowed[:1])
+
+DB_PATH = Path(os.getenv("DB_PATH", "") or BASE_DIR / "songs.db")
+
+# Opțional: calea către ffmpeg (fișierul ffmpeg.exe sau folderul lui). Implicit e căutat în PATH.
+_ffmpeg = os.getenv("FFMPEG_PATH", "").strip()
+if _ffmpeg and Path(_ffmpeg).is_dir():
+    _ffmpeg = shutil.which("ffmpeg", path=_ffmpeg) or ""
+FFMPEG_PATH = _ffmpeg or shutil.which("ffmpeg") or ""
+
+# Aplicația din Telegram (Mini App): serverul local + linkul public HTTPS.
+WEBAPP_PORT = int(os.getenv("WEBAPP_PORT", "") or 8080)
+# Dacă ai un domeniu propriu cu HTTPS, pune-l aici; altfel se folosește un tunel Cloudflare gratuit.
+WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
+_cf = os.getenv("CLOUDFLARED_PATH", "").strip()
+CLOUDFLARED_PATH = _cf or shutil.which("cloudflared") or next(
+    (p for p in (r"C:\Program Files (x86)\cloudflared\cloudflared.exe",
+                 r"C:\Program Files\cloudflared\cloudflared.exe") if Path(p).exists()),
+    "",
+)
+
+# Câte piese se importă maximum dintr-un playlist Spotify / Apple / Yandex / Deezer etc.
+IMPORT_MAX = int(os.getenv("IMPORT_MAX", "") or 1000)
+
+# Opțional: chei pentru API-ul oficial Spotify (gratuit, developer.spotify.com) → importă playlisturi
+# întregi. Fără ele, de pe Spotify se pot citi doar primele 100 de piese.
+SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID", "").strip()
+SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET", "").strip()
+
+# Opțional: fișier cookies.txt (format Netscape) pentru videoclipuri cu restricție de vârstă.
+COOKIES_FILE = os.getenv("COOKIES_FILE", "").strip() or None
