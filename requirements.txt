@@ -1,6 +1,8 @@
-aiogram>=3.22,<4
-aiohttp>=3.9
-requests>=2.31
+aiogram==3.34.0
+aiohttp==3.14.5
+requests==2.34.2
+python-dotenv==1.2.4
+shazamio==0.9.0
+# yt-dlp rămâne nefixat intenționat: YouTube se schimbă des, iar botul anunță adminii
+# când apare o versiune nouă (maintenance.ytdlp_versions). Actualizare: pip install -U "yt-dlp[default]"
 yt-dlp[default]
-python-dotenv>=1.0
-shazamio>=0.9
