@@ -10,6 +10,7 @@ from aiogram.exceptions import TelegramAPIError
 
 import downloader as dl
 import importer
+import url_guard
 from i18n import t
 from links import single_track_url
 from runtime import db, user_lang
@@ -21,8 +22,11 @@ log = logging.getLogger("music_bot")
 
 async def handle_link(bot: Bot, chat_id: int, url: str) -> None:
     """Fluxul complet pentru un link: „⏳ Se descarcă…” → melodia/playlistul → șterge statusul."""
+    if not await url_guard.check_link(url, chat_id):     # chat + /api/add din aplicație
+        await bot.send_message(chat_id, t(user_lang(chat_id), "err_private_url"))
+        return
     if importer.detect(url):  # Spotify, Apple Music, Yandex Music, Deezer (sau link scurt de la ele)
-        await import_link(bot, chat_id, url)
+        await import_link(bot, chat_id, url, checked=True)
         return
     lang = user_lang(chat_id)
     status = await bot.send_message(chat_id, t(lang, "status"))

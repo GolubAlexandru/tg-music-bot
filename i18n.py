@@ -229,6 +229,11 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "🔒 This video is private, I can't access it.",
         "ru": "🔒 Видео приватное, у меня нет к нему доступа.",
     },
+    "err_private_url": {
+        "ro": "🚫 Linkul duce către o adresă din rețeaua locală; nu deschid astfel de linkuri.",
+        "en": "🚫 This link points to a local / private network address; I don't open such links.",
+        "ru": "🚫 Ссылка ведёт на адрес в локальной сети; такие ссылки я не открываю.",
+    },
     "err_geo": {
         "ro": "🌍 Melodia nu e disponibilă în țara ta.",
         "en": "🌍 This song isn't available in your country.",

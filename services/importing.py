@@ -13,6 +13,7 @@ import downloader as dl
 import events
 import importer
 import runtime
+import url_guard
 from i18n import t
 from keyboards import app_keyboard
 from runtime import active_imports, db, user_lang
@@ -21,9 +22,17 @@ from services.delivery import obtain_song
 log = logging.getLogger("music_bot")
 
 
-async def import_link(bot: Bot, user_id: int, url: str, force_playlist: bool = False) -> None:
-    """Importă un playlist/album ca playlist nou, sau trimite piesa (dacă linkul e o piesă)."""
+async def import_link(bot: Bot, user_id: int, url: str, force_playlist: bool = False,
+                      checked: bool = False) -> None:
+    """Importă un playlist/album ca playlist nou, sau trimite piesa (dacă linkul e o piesă).
+
+    checked=True: linkul a trecut deja prin url_guard (din handle_link). Altfel (ex. /api/playlists/import
+    din aplicație) îl verificăm aici.
+    """
     lang = user_lang(user_id)
+    if not checked and not await url_guard.check_link(url, user_id):
+        await bot.send_message(user_id, t(lang, "err_private_url"))
+        return
     status = await bot.send_message(user_id, t(lang, "import_reading"))
     try:
         try:
