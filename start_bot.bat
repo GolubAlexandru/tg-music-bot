@@ -13,7 +13,9 @@ if not exist ".venv\Scripts\python.exe" (
 )
 
 echo Opresc botul daca ruleaza deja (ca sa nu porneasca de doua ori)...
-powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object { $_.CommandLine -like '*bot.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; Get-Process cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force" >nul 2>&1
+rem Se opreste doar tunelul gratuit pornit de bot (cloudflared ... --url http://127.0.0.1:PORT).
+rem Un tunel cu nume (serviciul Windows "cloudflared tunnel run", pentru WEBAPP_URL fix) ramane pornit.
+powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object { $_.CommandLine -like '*bot.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; Get-CimInstance Win32_Process -Filter \"Name='cloudflared.exe'\" | Where-Object { $_.CommandLine -like '*--url*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
 
 :run
 echo.
@@ -34,7 +36,7 @@ if "%CODE%"=="0" (
 )
 echo.
 echo [%date% %time%] Botul s-a oprit cu eroare (cod %CODE%). Repornesc in 15 secunde...
-rem Opresc si tunelul ramas, ca sa porneasca unul nou.
-powershell -NoProfile -Command "Get-Process cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force" >nul 2>&1
+rem Opresc si tunelul gratuit ramas, ca sa porneasca unul nou (tunelul cu nume ramane).
+powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='cloudflared.exe'\" | Where-Object { $_.CommandLine -like '*--url*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
 timeout /t 15 /nobreak >nul
 goto run

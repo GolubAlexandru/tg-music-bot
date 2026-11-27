@@ -98,6 +98,23 @@ Dacă ai un domeniu fix (`WEBAPP_URL`) și l-ai setat în @BotFather ca *Main Mi
 aplicația direct. Cu tunelul gratuit nu merge varianta asta, pentru că linkul aplicației se
 schimbă la fiecare pornire.
 
+### Link fix cu domeniu propriu (tunel Cloudflare cu nume)
+
+Costă doar domeniul (~1–10 $/an); Cloudflare (DNS + tunel) e gratuit.
+
+1. Cumperi un domeniu (direct din Cloudflare → Domain Registration, sau de la alt registrar și îl
+   adaugi în Cloudflare schimbând nameserverele).
+2. Cloudflare Zero Trust → Networks → Tunnels → **Create a tunnel** (tip *Cloudflared*), nume ex. `musicbot`.
+3. Rulezi o dată, în PowerShell ca Administrator, comanda dată de panou:
+   `cloudflared.exe service install <token>` — tunelul devine serviciu Windows și pornește singur.
+4. **Public Hostname**: ex. `muzica` + domeniul tău → Service `HTTP` → `localhost:8080` (sau `WEBAPP_PORT`).
+5. În `.env`: `WEBAPP_URL=https://muzica.domeniul-tau.xyz` — botul nu mai pornește tunelul gratuit.
+6. În @BotFather: Bot Settings → **Configure Mini App** → același link.
+7. Repornești botul (`start_bot.bat`).
+
+`start_bot.bat` oprește doar tunelul gratuit pornit de bot (`cloudflared … --url …`), nu și serviciul
+tunelului cu nume.
+
 Biblioteca e comună: fiecare poate șterge doar melodiile adăugate de el, iar adminii
 (`ADMIN_USER_IDS` în `.env`, implicit primul ID din `ALLOWED_USER_IDS`) pot șterge orice.
 
