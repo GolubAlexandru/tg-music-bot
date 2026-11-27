@@ -1,0 +1,112 @@
+"""Migrările bazei de date, numerotate prin PRAGMA user_version.
+
+Fiecare migrare rulează o singură dată, în propria tranzacție, apoi user_version crește. O bază care
+exista deja (nu una nou-creată) e copiată întâi în backups/<nume>-pre-v<țintă>.db, cu API-ul de backup
+SQLite. Dacă o migrare eșuează, tranzacția ei se anulează și botul nu pornește (nu lucrăm pe o bază
+migrată pe jumătate).
+"""
+
+import logging
+import re
+import sqlite3
+from collections.abc import Callable
+from pathlib import Path
+
+log = logging.getLogger("music_bot.db")
+
+SOURCE_URL_RE = re.compile(r"https?://\S+")
+
+
+def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def m001_legacy_columns(conn: sqlite3.Connection) -> None:
+    """Coloanele adăugate de-a lungul timpului (vechile verificări din Database.__init__)."""
+    songs = _columns(conn, "songs")
+    for name, ddl in (("added_by", "INTEGER"),                       # profil
+                      ("thumbnail", "TEXT"),                         # coperte
+                      ("play_count", "INTEGER NOT NULL DEFAULT 0"),  # statistici de ascultare
+                      ("duration", "INTEGER"),                       # durata (secunde), pentru versuri
+                      ("color", "TEXT")):                            # culoarea copertei („#rrggbb”; '' = n-are)
+        if name not in songs:
+            conn.execute(f"ALTER TABLE songs ADD COLUMN {name} {ddl}")
+    playlists = _columns(conn, "playlists")
+    for name, ddl in (("is_public", "INTEGER NOT NULL DEFAULT 0"),
+                      ("sync_enabled", "INTEGER NOT NULL DEFAULT 1"),
+                      ("last_synced_at", "TEXT")):
+        if name not in playlists:
+            conn.execute(f"ALTER TABLE playlists ADD COLUMN {name} {ddl}")
+
+
+def m002_playlist_source(conn: sqlite3.Connection) -> None:
+    """Sursa unui playlist importat în coloane proprii (până acum era doar în descriere: „Spotify · https://…”)."""
+    playlists = _columns(conn, "playlists")
+    if "source_url" not in playlists:
+        conn.execute("ALTER TABLE playlists ADD COLUMN source_url TEXT")
+    if "source_platform" not in playlists:
+        conn.execute("ALTER TABLE playlists ADD COLUMN source_platform TEXT")
+    filled = 0
+    for pid, description in conn.execute("SELECT id, description FROM playlists WHERE source_url IS NULL").fetchall():
+        m = SOURCE_URL_RE.search(description or "")
+        if not m:
+            continue
+        platform = description.split(" · ", 1)[0].strip() if " · " in description else None
+        conn.execute("UPDATE playlists SET source_url = ?, source_platform = ? WHERE id = ?",
+                     (m.group(0), platform or None, pid))
+        filled += 1
+    if filled:
+        log.info("Migrare v2: sursa completată din descriere pentru %s playlisturi", filled)
+
+
+MIGRATIONS: list[tuple[int, Callable[[sqlite3.Connection], None]]] = [
+    (1, m001_legacy_columns),
+    (2, m002_playlist_source),
+]
+LATEST_VERSION = MIGRATIONS[-1][0]
+
+
+def backup_path(db_path: Path, target: int, backup_dir: Path | None = None) -> Path:
+    return (backup_dir or db_path.parent / "backups") / f"{db_path.stem}-pre-v{target}.db"
+
+
+def _backup(conn: sqlite3.Connection, target_path: Path) -> None:
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target_path.with_suffix(".part")
+    dst = sqlite3.connect(tmp)
+    try:
+        conn.backup(dst)
+    finally:
+        dst.close()
+    tmp.replace(target_path)
+
+
+def migrate(conn: sqlite3.Connection, db_path: Path, existed: bool, backup_dir: Path | None = None) -> int:
+    """Aplică migrările lipsă. Întoarce versiunea finală a bazei."""
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    pending = [(v, fn) for v, fn in MIGRATIONS if v > version]
+    if not pending:
+        return version
+    target = pending[-1][0]
+    if existed:
+        path = backup_path(Path(db_path), target, backup_dir)
+        if path.exists():
+            log.info("Backup-ul de dinainte de migrare există deja: %s", path)
+        else:
+            conn.commit()
+            _backup(conn, path)
+            log.info("Backup înainte de migrare (v%s → v%s): %s", version, target, path)
+    for v, fn in pending:
+        try:
+            conn.commit()                      # nimic deschis înainte de BEGIN
+            conn.execute("BEGIN")
+            fn(conn)
+            conn.execute(f"PRAGMA user_version = {int(v)}")
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            log.exception("Migrarea bazei la v%s a eșuat; baza a rămas la v%s", v, version)
+            raise
+        log.info("Baza de date migrată la v%s (%s)", v, fn.__name__)
+        version = v
+    return version

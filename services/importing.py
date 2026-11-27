@@ -47,7 +47,9 @@ async def import_link(bot: Bot, user_id: int, url: str, force_playlist: bool = F
 
         name = col.name[:100]
         playlist_id = db.create_playlist(user_id, name)
+        # Descrierea rămâne „Platformă · link” (aplicația o ascunde), dar sincronizarea citește coloana.
         db.update_playlist(playlist_id, name, f"{col.platform_name} · {url}"[:300])
+        db.set_playlist_source(playlist_id, url, col.platform_name)
         total = len(col.tracks)
         note = t(lang, "import_limit", all=col.total, n=total) if col.total > total else ""
         ok, missing = 0, []

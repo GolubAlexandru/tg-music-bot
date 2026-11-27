@@ -92,16 +92,41 @@ def test_public_playlists_excludes_viewer(db):
     assert [r["id"] for r in db.public_playlists(1)] == [p2]
 
 
-def test_playlists_to_sync_uses_link_in_description(db):
-    pid = db.create_playlist(1, "Imported")
+def _imported(db, owner=1):
+    pid = db.create_playlist(owner, "Imported")
     db.update_playlist(pid, "Imported", "Spotify · https://open.spotify.com/playlist/x")
-    plain = db.create_playlist(1, "Plain")
+    db.set_playlist_source(pid, "https://open.spotify.com/playlist/x", "Spotify")
+    return pid
+
+
+def test_playlists_to_sync_uses_source_column(db):
+    pid = _imported(db)
+    db.create_playlist(1, "Plain")
+    only_link_in_text = db.create_playlist(1, "Text")
+    db.update_playlist(only_link_in_text, "Text", "vezi https://example.com")   # link în descriere ≠ sursă
     assert [r["id"] for r in db.playlists_to_sync()] == [pid]
     db.mark_synced(pid)
     assert db.playlists_to_sync() == []
     db.set_sync(pid, False)
     assert db.playlists_to_sync(older_than_hours=-1) == []
-    assert plain not in [r["id"] for r in db.playlists_to_sync(older_than_hours=-1)]
+
+
+def test_editing_description_does_not_stop_sync(db):
+    pid = _imported(db)
+    db.update_playlist(pid, "Imported", "descriere nouă, fără link")
+    rows = db.playlists_to_sync()
+    assert [r["id"] for r in rows] == [pid]
+    from database import source_url
+    assert source_url(rows[0]) == "https://open.spotify.com/playlist/x"
+
+
+def test_copied_playlist_keeps_source(db):
+    pid = _imported(db)
+    copy = db.copy_playlist(pid, 2, "Copy")
+    row = db.get_playlist(copy)
+    assert row["source_url"] == "https://open.spotify.com/playlist/x"
+    assert row["source_platform"] == "Spotify"
+    assert {r["id"] for r in db.playlists_to_sync()} == {pid, copy}
 
 
 def test_known_sources_combines_sources_and_song_links(db):

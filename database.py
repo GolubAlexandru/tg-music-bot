@@ -9,6 +9,8 @@ from collections.abc import Callable
 from difflib import SequenceMatcher
 from pathlib import Path
 
+import migrations
+
 log = logging.getLogger("music_bot.db")
 
 SCHEMA = """
@@ -86,8 +88,6 @@ CREATE TABLE IF NOT EXISTS meta (
 );
 """
 
-# Linkul sursă al unui playlist importat e salvat în descriere: „Spotify · https://…”.
-SOURCE_URL_RE = re.compile(r"https?://\S+")
 
 PLAYLIST_COLUMNS = """
     p.*,
@@ -112,28 +112,15 @@ class Database:
         self._index: dict[int, tuple[list[str], str]] = {}
         self._index_lock = threading.Lock()
         with self._connect() as conn:
+            # Baza exista deja (cu date)? Se decide ÎNAINTE de SCHEMA, care creează tabelele goale:
+            # doar o bază existentă primește backup înainte de migrare.
+            existed = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'songs'").fetchone() is not None
             # WAL: cititorii (aplicația) nu mai blochează scrierile (botul) și invers. Setarea rămâne
             # în fișierul bazei, deci e destul o dată.
             conn.execute("PRAGMA journal_mode = WAL")
             conn.executescript(SCHEMA)
-            columns = {row["name"] for row in conn.execute("PRAGMA table_info(songs)")}
-            if "added_by" not in columns:  # migrare pentru bazele create înainte de profil
-                conn.execute("ALTER TABLE songs ADD COLUMN added_by INTEGER")
-            if "thumbnail" not in columns:  # migrare pentru coperte
-                conn.execute("ALTER TABLE songs ADD COLUMN thumbnail TEXT")
-            if "play_count" not in columns:  # migrare: statistici de ascultare
-                conn.execute("ALTER TABLE songs ADD COLUMN play_count INTEGER NOT NULL DEFAULT 0")
-            if "duration" not in columns:  # migrare: durata (secunde), pentru versuri
-                conn.execute("ALTER TABLE songs ADD COLUMN duration INTEGER")
-            if "color" not in columns:  # migrare: culoarea copertei („#rrggbb”; '' = n-are / n-a mers)
-                conn.execute("ALTER TABLE songs ADD COLUMN color TEXT")
-            pl_columns = {row["name"] for row in conn.execute("PRAGMA table_info(playlists)")}
-            if "is_public" not in pl_columns:  # migrare: playlisturi publice / private
-                conn.execute("ALTER TABLE playlists ADD COLUMN is_public INTEGER NOT NULL DEFAULT 0")
-            if "sync_enabled" not in pl_columns:  # migrare: sincronizarea zilnică a playlisturilor importate
-                conn.execute("ALTER TABLE playlists ADD COLUMN sync_enabled INTEGER NOT NULL DEFAULT 1")
-            if "last_synced_at" not in pl_columns:
-                conn.execute("ALTER TABLE playlists ADD COLUMN last_synced_at TEXT")
+            migrations.migrate(conn, Path(self.path), existed)
             for row in conn.execute("SELECT id, artist, title FROM songs"):
                 self._index[row["id"]] = _index_entry(row["artist"], row["title"])
 
@@ -197,10 +184,13 @@ class Database:
 
     def copy_playlist(self, playlist_id: int, new_owner: int, name: str) -> int:
         with self._connect() as conn:
-            src = conn.execute("SELECT description FROM playlists WHERE id = ?", (playlist_id,)).fetchone()
+            src = conn.execute("SELECT description, source_url, source_platform FROM playlists WHERE id = ?",
+                               (playlist_id,)).fetchone()
+            # Copia păstrează și sursa (ca înainte, când sursa era în descriere): se sincronizează și ea.
             new_id = conn.execute(
-                "INSERT INTO playlists (owner_id, name, description) VALUES (?, ?, ?)",
-                (new_owner, name, src["description"] if src else ""),
+                "INSERT INTO playlists (owner_id, name, description, source_url, source_platform) VALUES (?, ?, ?, ?, ?)",
+                (new_owner, name, src["description"] if src else "", src["source_url"] if src else None,
+                 src["source_platform"] if src else None),
             ).lastrowid
             conn.execute(
                 "INSERT INTO playlist_songs (playlist_id, song_id, position) "
@@ -460,13 +450,20 @@ class Database:
             rows = conn.execute(
                 f"""
                 SELECT {PLAYLIST_COLUMNS} FROM playlists p
-                WHERE sync_enabled = 1 AND description LIKE '%http%'
+                WHERE sync_enabled = 1 AND source_url IS NOT NULL AND source_url != ''
                   AND (last_synced_at IS NULL OR last_synced_at < datetime('now', ?))
                 ORDER BY id
                 """,
                 (f"-{older_than_hours} hours",),
             ).fetchall()
-        return [r for r in rows if source_url(r)]
+        return rows
+
+    def set_playlist_source(self, playlist_id: int, url: str, platform: str | None) -> None:
+        """De unde a fost importat playlistul: de aici citește sincronizarea zilnică (nu din descriere)."""
+        with self._connect() as conn:
+            conn.execute("UPDATE playlists SET source_url = ?, source_platform = ? WHERE id = ?",
+                         (url, platform, playlist_id))
+        log.info("Sursa playlistului %s: %s", playlist_id, platform or url)
 
     def mark_synced(self, playlist_id: int) -> None:
         with self._connect() as conn:
@@ -659,6 +656,5 @@ def _score_tokens(query_words: list[str], words: list[str], joined: str,
 
 
 def source_url(playlist_row) -> str | None:
-    """Linkul de unde a fost importat playlistul (din descriere), sau None."""
-    m = SOURCE_URL_RE.search(playlist_row["description"] or "")
-    return m.group(0) if m else None
+    """Linkul de unde a fost importat playlistul (coloana source_url), sau None."""
+    return playlist_row["source_url"] or None

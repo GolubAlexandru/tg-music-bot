@@ -133,7 +133,7 @@ class MusicWebApp:
             "covers": [{"thumb": thumbnail_for(s), "seed": s["artist"] + s["title"],
                         "label": s["artist"] or s["title"]} for s in covers],
             # playlist importat: de unde („Spotify”, „Yandex Music”…) și dacă se sincronizează zilnic
-            "source": (row["description"] or "").split(" · ", 1)[0] if source_url(row) else None,
+            "source": (row["source_platform"] or "") if source_url(row) else None,
             "sync": bool(row["sync_enabled"]) if source_url(row) else False,
         }
 
