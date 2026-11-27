@@ -131,6 +131,7 @@ async def main() -> None:
             tunnel_proc.kill()
         if runner:
             await runner.cleanup()
+        runtime.get_db().close()
         lock.release()
 
 

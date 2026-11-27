@@ -111,6 +111,12 @@ class Database:
         # Indexul de căutare: id → (cuvintele normalizate din „artist titlu”, cuvintele lipite).
         self._index: dict[int, tuple[list[str], str]] = {}
         self._index_lock = threading.Lock()
+        # O conexiune per fir de execuție (bucla asyncio + firele din asyncio.to_thread), refolosită:
+        # fără connect + 3 PRAGMA la fiecare interogare. sqlite3 nu permite folosirea unei conexiuni
+        # din alt fir, de aceea câte una pe fir.
+        self._local = threading.local()
+        self._all_conns: list[sqlite3.Connection] = []
+        self._conns_lock = threading.Lock()
         with self._connect() as conn:
             # Baza exista deja (cu date)? Se decide ÎNAINTE de SCHEMA, care creează tabelele goale:
             # doar o bază existentă primește backup înainte de migrare.
@@ -125,12 +131,34 @@ class Database:
                 self._index[row["id"]] = _index_entry(row["artist"], row["title"])
 
     def _connect(self) -> sqlite3.Connection:
+        """Conexiunea firului curent (creată la prima folosire). `with conn:` = o tranzacție, ca înainte."""
+        conn = getattr(self._local, "conn", None)
+        if conn is not None:
+            try:
+                conn.total_changes            # ridică ProgrammingError dacă a fost închisă
+                return conn
+            except sqlite3.ProgrammingError:
+                log.warning("Conexiunea la %s era închisă; deschid alta", self.path)
         conn = sqlite3.connect(self.path, timeout=5)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("PRAGMA synchronous = NORMAL")   # sigur cu WAL, mult mai puține fsync-uri
         conn.execute("PRAGMA busy_timeout = 5000")
+        self._local.conn = conn
+        with self._conns_lock:
+            self._all_conns.append(conn)
         return conn
+
+    def close(self) -> None:
+        """Închide conexiunile deschise (la oprirea botului / în teste)."""
+        with self._conns_lock:
+            conns, self._all_conns = self._all_conns, []
+        for conn in conns:
+            try:
+                conn.close()
+            except sqlite3.ProgrammingError:
+                # creată în alt fir: sqlite3 refuză închiderea de aici; o închide GC-ul la ieșire
+                pass
 
     # ---------------------------------------------------------- notificări (actualizări live)
 
@@ -216,6 +244,30 @@ class Database:
                 (playlist_id, limit),
             ).fetchall()
 
+    def playlist_covers(self, playlist_ids: list[int], per: int = 4) -> dict[int, list[sqlite3.Row]]:
+        """Primele `per` piese din fiecare playlist (pentru coperte), cu o singură interogare."""
+        covers: dict[int, list[sqlite3.Row]] = {pid: [] for pid in playlist_ids}
+        if not playlist_ids:
+            return covers
+        with self._connect() as conn:
+            for i in range(0, len(playlist_ids), 500):
+                chunk = playlist_ids[i:i + 500]
+                marks = ",".join("?" * len(chunk))
+                for row in conn.execute(
+                    f"""
+                    SELECT * FROM (
+                        SELECT ps.playlist_id AS cover_playlist_id, s.*,
+                               ROW_NUMBER() OVER (PARTITION BY ps.playlist_id
+                                                  ORDER BY ps.position, ps.added_at) AS cover_rank
+                        FROM playlist_songs ps JOIN songs s ON s.id = ps.song_id
+                        WHERE ps.playlist_id IN ({marks})
+                    ) WHERE cover_rank <= ? ORDER BY cover_playlist_id, cover_rank
+                    """,
+                    (*chunk, per),
+                ):
+                    covers[row["cover_playlist_id"]].append(row)
+        return covers
+
     def create_playlist(self, owner_id: int, name: str) -> int:
         with self._connect() as conn:
             new_id = conn.execute(
@@ -280,8 +332,14 @@ class Database:
     # ---------------------------------------------------------- utilizatori
 
     def touch_user(self, user_id: int, first_name: str | None, username: str | None) -> sqlite3.Row:
-        """Creează utilizatorul dacă e nou și îi actualizează numele. Întoarce rândul lui."""
+        """Creează utilizatorul dacă e nou și îi actualizează numele. Întoarce rândul lui.
+
+        Apelat la fiecare mesaj (AccessMiddleware): scrie în bază doar dacă ceva s-a schimbat.
+        """
         with self._connect() as conn:
+            row = conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)).fetchone()
+            if row is not None and row["first_name"] == first_name and row["username"] == username:
+                return row
             conn.execute(
                 """
                 INSERT INTO users (user_id, first_name, username) VALUES (?, ?, ?)

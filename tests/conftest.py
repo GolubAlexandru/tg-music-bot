@@ -28,4 +28,6 @@ import pytest  # noqa: E402
 @pytest.fixture
 def db(tmp_path):
     from database import Database
-    return Database(tmp_path / "t.db")
+    database = Database(tmp_path / "t.db")
+    yield database
+    database.close()

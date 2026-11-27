@@ -12,7 +12,6 @@ import json
 import logging
 import re
 import time
-from collections import defaultdict
 from pathlib import Path
 from typing import Awaitable, Callable
 
@@ -89,7 +88,9 @@ class MusicWebApp:
         self.bot, self.db, self.send, self.download, self.set_lang = bot, db, send, download, set_lang
         self.import_playlist = import_playlist
         self.fetch_song = fetch_song
-        self._locks: defaultdict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
+        # Un lock per piesă cât timp cineva o descarcă în cache; se șterge când nu mai e folosit.
+        self._locks: dict[int, asyncio.Lock] = {}
+        self._lock_users: dict[int, int] = {}
         self._tasks: set[asyncio.Task] = set()
         self._page: tuple | None = None   # (mtime+mărime, ETag, conținut) pentru index.html
 
@@ -119,8 +120,9 @@ class MusicWebApp:
         row = self.db.get_user(user_id)
         return (row["lang"] if row else None) or DEFAULT_LANG
 
-    def _playlist(self, row, user_id: int | None = None) -> dict:
-        covers = self.db.playlist_songs(row["id"], limit=4)
+    def _playlist(self, row, user_id: int | None = None, covers=None) -> dict:
+        if covers is None:
+            covers = self.db.playlist_songs(row["id"], limit=4)
         return {
             "id": row["id"],
             "name": row["name"],
@@ -181,18 +183,29 @@ class MusicWebApp:
             return None
 
     async def _ensure_cached(self, row):
-        async with self._locks[row["id"]]:
-            path = audio_cache.path_for(row["id"])          # .mp3 sau .m4a, dacă există deja
-            if not path.exists():
-                file = await self.bot.get_file(row["file_id"])   # max 20 MB prin Bot API
-                # extensia reală a fișierului de pe Telegram (piesele noi pot fi .m4a)
-                path = audio_cache.path_for(row["id"], Path(file.file_path or "").suffix)
-                tmp = path.with_suffix(".dl")
-                await self.bot.download_file(file.file_path, tmp, timeout=120)
-                tmp.replace(path)
-                await asyncio.to_thread(audio_cache.trim)
-            else:
-                path.touch()
+        song_id = row["id"]
+        lock = self._locks.setdefault(song_id, asyncio.Lock())
+        self._lock_users[song_id] = self._lock_users.get(song_id, 0) + 1
+        try:
+            async with lock:
+                return await self._cache_file(row)
+        finally:
+            self._lock_users[song_id] -= 1
+            if not self._lock_users[song_id]:
+                del self._lock_users[song_id], self._locks[song_id]
+
+    async def _cache_file(self, row):
+        path = audio_cache.path_for(row["id"])          # .mp3 sau .m4a, dacă există deja
+        if path.exists():
+            path.touch()
+            return path
+        file = await self.bot.get_file(row["file_id"])   # max 20 MB prin Bot API
+        # extensia reală a fișierului de pe Telegram (piesele noi pot fi .m4a)
+        path = audio_cache.path_for(row["id"], Path(file.file_path or "").suffix)
+        tmp = path.with_suffix(".dl")
+        await self.bot.download_file(file.file_path, tmp, timeout=120)
+        tmp.replace(path)
+        await asyncio.to_thread(audio_cache.trim)
         return path
 
     # ---------------------------------------------------------- rute
@@ -478,7 +491,8 @@ class MusicWebApp:
             rows = self.db.public_playlists(uid)
         else:
             rows = self.db.playlists(uid)
-        return web.json_response({"playlists": [self._playlist(r, uid) for r in rows]})
+        covers = self.db.playlist_covers([r["id"] for r in rows])   # o interogare, nu una per playlist
+        return web.json_response({"playlists": [self._playlist(r, uid, covers[r["id"]]) for r in rows]})
 
     def _visible_playlist(self, request: web.Request, playlist_id):
         """Playlistul, dacă e al utilizatorului sau e public."""

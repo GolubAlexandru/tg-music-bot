@@ -176,3 +176,77 @@ def test_meta_roundtrip(db):
     db.set_meta("k", "v")
     db.set_meta("k", "w")
     assert db.get_meta("k") == "w"
+
+
+# ---------------------------------------------------------------- conexiuni refolosite
+
+def test_connection_is_reused_per_thread(db):
+    assert db._connect() is db._connect()
+    import threading
+    other = []
+    t = threading.Thread(target=lambda: other.append(db._connect()))
+    t.start()
+    t.join()
+    assert other[0] is not db._connect()
+
+
+def test_closed_connection_is_recreated(db, caplog):
+    first = db._connect()
+    first.close()
+    with caplog.at_level("WARNING", logger="music_bot.db"):
+        second = db._connect()
+    assert second is not first
+    assert db.count() == 0
+    assert "închisă" in caplog.text
+
+
+def test_parallel_writes_from_threads(db):
+    from concurrent.futures import ThreadPoolExecutor
+
+    def add(worker):
+        for n in range(30):
+            db.save(f"https://example.com/{worker}/{n}", None, f"T{n}", f"A{worker}", f"F{worker}-{n}")
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(add, range(6)))
+    assert db.count() == 180
+    assert len(db.search("A3")) == 20     # indexul de căutare e actualizat corect (limita implicită)
+
+
+def test_touch_user_writes_only_on_change(db):
+    db.touch_user(7, "Ion", "ion")
+    conn = db._connect()
+    before = conn.total_changes
+    row = db.touch_user(7, "Ion", "ion")
+    assert conn.total_changes == before          # nimic schimbat → nicio scriere
+    assert row["first_name"] == "Ion"
+    db.touch_user(7, "Ion", "ion_new")
+    assert conn.total_changes == before + 1
+    assert db.get_user(7)["username"] == "ion_new"
+
+
+def test_close_closes_own_thread_connection(db):
+    conn = db._connect()
+    db.close()
+    import sqlite3
+    import pytest
+    with pytest.raises(sqlite3.ProgrammingError):
+        conn.execute("SELECT 1")
+    assert db.count() == 0                        # se redeschide la nevoie
+
+
+def test_playlist_covers_single_query(db):
+    songs = [_song(db, n) for n in range(6)]
+    p1, p2, empty = db.create_playlist(1, "A"), db.create_playlist(1, "B"), db.create_playlist(1, "C")
+    for sid in songs:
+        db.add_to_playlist(p1, sid)
+    db.add_to_playlist(p2, songs[5])
+    db.add_to_playlist(p2, songs[0])
+    db.reorder_playlist(p1, songs[::-1])
+    covers = db.playlist_covers([p1, p2, empty])
+    assert [r["id"] for r in covers[p1]] == songs[::-1][:4]
+    assert [r["id"] for r in covers[p2]] == [songs[5], songs[0]]
+    assert covers[empty] == []
+    assert db.playlist_covers([]) == {}
+    # aceleași piese ca vechea interogare per playlist
+    assert [r["id"] for r in covers[p1]] == [r["id"] for r in db.playlist_songs(p1, limit=4)]
