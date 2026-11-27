@@ -5,7 +5,8 @@ Trimite-i un link (YouTube, YouTube Music, SoundCloud etc.) și primești melodi
 Formatul: dacă sursa e deja AAC (m4a) sau MP3, e doar reîmpachetată (`-c:a copy`, fără nicio pierdere);
 altfel (opus/webm — cazul obișnuit pe YouTube) e convertită în MP3 192 kbps. Piesele lungi, care la
 192 kbps ar trece de limita Telegram de 50 MB, primesc direct bitrate-ul cel mai mare care încape
-(160 / 128 / 112 / 96 kbps), calculat din durată.
+(160 / 128 / 112 / 96 kbps), calculat din durată. Piesele care n-ar încăpea nici la 96 kbps (peste ~70 de
+minute, ex. mixuri de ore) și transmisiunile live sunt refuzate **înainte** de descărcare, din metadate.
 
 ## Instalare (Windows)
 
@@ -22,6 +23,17 @@ Pentru YouTube, yt-dlp recomandă și un runtime JavaScript (**deno**): `winget 
 Fără el, unele videoclipuri pot da erori.
 
 Nu-ți știi ID-ul de Telegram? Pornește botul și scrie-i ceva — îți răspunde cu el.
+
+Dependențele sunt fixate în `requirements.txt` (în afară de `yt-dlp`, care trebuie ținut la zi).
+
+### Pentru dezvoltare: teste
+
+```powershell
+.\.venv\Scripts\pip install -r requirements-dev.txt
+.\.venv\Scripts\python -m pytest
+```
+
+Testele nu ating `songs.db`, `cache/`, Telegram sau rețeaua (folosesc o bază temporară).
 
 ## Comenzi
 
@@ -47,7 +59,8 @@ trecută (dacă botul a fost oprit pe 1, rezumatul pleacă la prima pornire pân
 **Sincronizarea playlisturilor importate:** o dată pe zi, playlisturile importate din Spotify, Apple
 Music, Yandex, Deezer sau YouTube sunt recitite din sursă; piesele noi se adaugă la final și primești
 un mesaj. Se oprește per playlist din aplicație: playlist → ✎ Editează → „Sincronizare zilnică”.
-Linkul sursei e cel din descrierea playlistului — dacă îl ștergi de acolo, sincronizarea se oprește.
+Sursa e ținută separat de descriere: poți edita descrierea liber, sincronizarea se oprește doar din
+comutatorul „Sincronizare zilnică”.
 
 ## Mod inline
 
@@ -88,9 +101,16 @@ schimbă la fiecare pornire.
 Biblioteca e comună: fiecare poate șterge doar melodiile adăugate de el, iar adminii
 (`ADMIN_USER_IDS` în `.env`, implicit primul ID din `ALLOWED_USER_IDS`) pot șterge orice.
 
-MP3-urile descărcate se păstrează în `cache/` (max 500 MB), ca să poată fi redate în aplicație.
+MP3-urile descărcate se păstrează în `cache/` (implicit max 500 MB, setabil cu `CACHE_MAX_MB` în `.env`),
+ca să poată fi redate în aplicație. Când cache-ul se umple, pleacă întâi piesele mici și vechi (botul le
+poate lua oricând din nou de pe Telegram). Piesele de **peste 20 MB nu se șterg niciodată** din cache:
+Telegram nu le mai dă înapoi botului, deci fără cache n-ar mai putea fi redate în aplicație. Dacă doar
+ele depășesc limita, în jurnal apare un avertisment — mărește atunci `CACHE_MAX_MB`.
 Melodiile mai vechi de peste 20 MB care nu sunt în cache nu pot fi redate în aplicație
 (limită Telegram) — sunt trimise în chat.
+
+**Linkuri către rețeaua locală** (`localhost`, `127.0.0.1`, `192.168.x.x`, `10.x.x.x` etc.) sunt refuzate,
+atât în chat cât și în aplicație: botul nu deschide adrese din rețeaua ta.
 
 ## Import de playlisturi
 
@@ -126,7 +146,13 @@ pagina publică (primele 100 de piese). Dacă `spotify_token.json` lipsește sau
 
 Dublu-click pe **`start_bot.bat`**. Scriptul oprește întâi o eventuală copie care rulează deja,
 pornește botul și, dacă botul se oprește din cauza unei erori (fără internet, căderea
-procesului etc.), îl repornește singur după 15 secunde. Jurnalul e în `logs\bot.log`.
+procesului etc.), îl repornește singur după 15 secunde. Jurnalul e în `logs\bot.log`; nivelul lui se
+schimbă cu `LOG_LEVEL` în `.env` (`DEBUG`, `INFO` — implicit, `WARNING`, `ERROR`).
+
+**O singură copie:** botul ține blocat fișierul `bot.lock` cât rulează. Dacă pornești o a doua copie
+(ex. `python bot.py` într-o altă fereastră), ea scrie în jurnal „Botul rulează deja (PID …)” și se
+oprește cu codul 3, iar `start_bot.bat` nu o mai repornește. Așa nu mai apare `TelegramConflictError`
+(două copii care își fură mesajele).
 
 ### Task Scheduler (pornește singur la logarea în Windows)
 
@@ -155,6 +181,10 @@ De verificat: `schtasks /Run /TN "Bot muzica Telegram"` îl pornește imediat;
   o dată pe zi (prima oară la ~15 s după pornire) și păstrează ultimele 7. Ca să restaurezi:
   oprește botul, șterge `songs.db-wal` și `songs.db-shm` (dacă există) și copiază backup-ul peste
   `songs.db`. Baza rulează în modul WAL, de aceea apar cele două fișiere în plus lângă ea.
+- **Migrări**: schema bazei are o versiune (`PRAGMA user_version`). La pornire, botul aplică singur
+  migrările lipsă; înainte, copiază baza existentă în `backups\songs-pre-vN.db` (N = versiunea nouă).
+  Copia asta nu e ștearsă de rotația zilnică. Dacă o migrare eșuează, botul nu pornește, iar baza
+  rămâne la versiunea de dinainte.
 - **yt-dlp**: la pornire (și apoi la fiecare 6 ore) botul verifică în fundal dacă pe PyPI e o
   versiune nouă și le scrie adminilor (`ADMIN_USER_IDS`). YouTube se schimbă des; dacă descărcările
   încep să eșueze, actualizează și repornește botul:
@@ -162,3 +192,18 @@ De verificat: `schtasks /Run /TN "Bot muzica Telegram"` îl pornește imediat;
 ```powershell
 .\.venv\Scripts\pip install -U "yt-dlp[default]"
 ```
+
+## Structura codului
+
+| Fișier / folder | Ce face |
+|---|---|
+| `bot.py` | Punctul de intrare: jurnal, `bot.lock`, baza, aplicația, polling |
+| `handlers/` | Handlerele Telegram pe teme (profil, bibliotecă, linkuri, fișiere audio / Shazam, inline). Ordinea routerelor contează — vezi `handlers/__init__.py` |
+| `services/` | Logica: livrarea pieselor (`delivery`), importul (`importing`), fluxul unui link (`dispatch`), sincronizarea (`sync`) |
+| `jobs.py` | Sarcinile din fundal: backup, verificarea yt-dlp, rezumatul lunar, culoarea copertelor |
+| `runtime.py` | Starea comună: baza (deschisă abia după `bot.lock`), semafoare, linkul aplicației |
+| `database.py`, `migrations.py` | Baza SQLite și migrările ei numerotate |
+| `downloader.py`, `importer.py` | yt-dlp + ffmpeg; citirea playlisturilor din Spotify / Apple / Yandex / Deezer |
+| `webapp.py`, `webapp/` | Serverul și pagina aplicației din Telegram (Mini App) |
+| `url_guard.py`, `instance_lock.py`, `audio_cache.py` | Refuzul linkurilor locale, o singură copie, cache-ul de MP3 |
+| `tests/` | Testele (`python -m pytest`) |
