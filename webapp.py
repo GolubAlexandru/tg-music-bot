@@ -44,6 +44,34 @@ SSE_PING = 20                        # secunde între „ping”-urile SSE (tune
 
 _LINK_SECRET = hashlib.sha256(b"audio-links:" + config.BOT_TOKEN.encode()).digest()
 
+# Anteturi de securitate pe orice răspuns (pagină, API, audio, SSE). Scripturile/stilurile inline sunt
+# în index.html, deci 'unsafe-inline' rămâne; restul e închis: API doar pe aceeași origine, coperte doar https,
+# iar pagina poate fi încadrată doar de clientul web Telegram.
+CSP = "; ".join((
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://telegram.org",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' blob:",
+    "connect-src 'self'",
+    "font-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
+))
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CSP,
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+async def _security_headers(request: web.Request, response: web.StreamResponse) -> None:
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+
+
 SendFn = Callable[[int, object], Awaitable[bool]]       # (chat_id, row) -> trimis?
 DownloadFn = Callable[[int, str], Awaitable[None]]      # (chat_id, url)
 LangFn = Callable[[int, str], Awaitable[None]]          # (user_id, lang)
@@ -678,6 +706,8 @@ class MusicWebApp:
 
     async def start(self, port: int) -> web.AppRunner:
         app = web.Application(middlewares=[self.auth])
+        app.on_response_prepare.append(_security_headers)
+        log.debug("[FIX] anteturi de securitate active (CSP, nosniff, no-referrer)")
         app.router.add_get("/", self.index)
         app.router.add_get("/api/me", self.me)
         app.router.add_get("/api/events", self.events)
