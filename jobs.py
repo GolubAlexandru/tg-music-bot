@@ -13,7 +13,7 @@ import access_control
 import config
 import maintenance
 from i18n import month_name, t
-from keyboards import app_keyboard
+from keyboards import app_keyboard, update_keyboard
 from runtime import db, user_lang
 from services.delivery import compute_color
 from services.sync import sync_playlists
@@ -41,8 +41,9 @@ async def maintenance_loop(bot: Bot) -> None:
                 log.warning("yt-dlp %s e disponibil (instalat: %s)", latest, current)
                 for admin in config.ADMIN_USER_IDS:
                     with contextlib.suppress(TelegramAPIError):  # adminul n-a pornit încă botul
-                        await bot.send_message(admin, t(user_lang(admin), "ytdlp_update",
-                                                        latest=latest, current=current))
+                        lang = user_lang(admin)
+                        await bot.send_message(admin, t(lang, "ytdlp_update", latest=latest, current=current),
+                                               reply_markup=update_keyboard(lang))
                 notified = latest
         except Exception:
             log.exception("Verificarea versiunii yt-dlp a eșuat")

@@ -1,4 +1,4 @@
-"""Comenzi doar pentru admini (ADMIN_USER_IDS): decizii pe cereri de acces, /users, /allow, /remove.
+"""Comenzi doar pentru admini (ADMIN_USER_IDS): cereri de acces, /users, /allow, /remove, /update.
 
 Fiecare handler verifică adminul pe server (filtrul IsAdmin): datele unui buton vin de la client și
 nu sunt de încredere. Pentru ceilalți, comenzile nu există — mesajul merge mai departe la textul liber.
@@ -17,8 +17,10 @@ import access_control
 import config
 from access_control import Result
 from i18n import t
+import runtime
 from keyboards import lang_keyboard
 from runtime import db
+from services import updater
 
 log = logging.getLogger("music_bot.access")
 
@@ -127,3 +129,49 @@ async def cmd_remove(message: Message, command: CommandObject, lang: str) -> Non
     key = {Result.OK: "remove_ok", Result.ENV_USER: "remove_env", Result.SELF: "remove_self",
            Result.ALREADY: "remove_none"}[result]
     await message.answer(t(lang, key, id=user_id))
+
+
+# ---------------------------------------------------------------- /update și butonul „Actualizează acum”
+
+async def _do_update(bot: Bot, chat_id: int, lang: str) -> None:
+    """În fundal: un singur mesaj de stare, editat la fiecare pas; repornire doar dacă totul a trecut."""
+    status = await bot.send_message(chat_id, "⏳")
+    lines: list[str] = []
+
+    async def report(key: str, params: dict) -> None:
+        lines.append(t(lang, key, **params))
+        with contextlib.suppress(TelegramAPIError):
+            await bot.edit_message_text("\n".join(lines), chat_id=chat_id, message_id=status.message_id)
+
+    try:
+        result = await updater.run_update(report, chat_id)
+    except Exception:
+        log.exception("/update a eșuat neașteptat")
+        await report("update_failed", {"step": "?", "output": "vezi logs/bot.log"})
+        return
+    if result.status == "busy":
+        await report("update_busy", {})
+        return
+    if result.status != "restart":
+        return
+
+    async def on_wait(count: int) -> None:
+        await report("update_wait_imports", {"count": count})
+
+    await runtime.wait_for_imports(on_wait)
+    await runtime.request_restart()
+
+
+@router.message(Command("update"), IsAdmin())
+async def cmd_update(message: Message, bot: Bot, lang: str) -> None:
+    log.info("/update cerut de %s", message.from_user.id)
+    runtime.spawn_bg(_do_update(bot, message.chat.id, lang))
+
+
+@router.callback_query(F.data == "upd:now", IsAdmin())
+async def cb_update(callback: CallbackQuery, bot: Bot, lang: str) -> None:
+    log.info("„Actualizează acum” apăsat de %s", callback.from_user.id)
+    await callback.answer()
+    with contextlib.suppress(TelegramAPIError):
+        await callback.message.edit_reply_markup(reply_markup=None)
+    runtime.spawn_bg(_do_update(bot, callback.message.chat.id, lang))

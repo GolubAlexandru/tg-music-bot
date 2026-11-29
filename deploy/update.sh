@@ -21,6 +21,15 @@ echo "==> Dependențe + yt-dlp la zi"
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m pip install -U "yt-dlp[default]"
 
+echo "==> Serviciul systemd (dacă deploy/musicbot.service s-a schimbat)"
+UNIT=/etc/systemd/system/musicbot.service
+RENDERED="$(sed -e "s|@BOT_DIR@|$(pwd)|g" -e "s|@BOT_USER@|$(id -un)|g" deploy/musicbot.service)"
+if [ -f "$UNIT" ] && [ "$RENDERED" != "$(cat "$UNIT")" ]; then
+    printf '%s\n' "$RENDERED" | sudo tee "$UNIT" >/dev/null
+    sudo systemctl daemon-reload
+    echo "Serviciul actualizat."
+fi
+
 echo "==> Teste"
 if [ -f requirements-dev.txt ]; then
     .venv/bin/python -m pip install -q -r requirements-dev.txt

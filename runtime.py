@@ -103,3 +103,41 @@ def spawn_bg(coro) -> asyncio.Task:
     _bg_tasks.add(task)
     task.add_done_callback(_bg_tasks.discard)
     return task
+
+
+# ---------------------------------------------------------------- repornire cerută (/update)
+
+RESTART_EXIT = 4                       # systemd / start_bot.bat repornesc botul la codul ăsta
+IMPORT_WAIT_MAX = 30 * 60              # secunde: cât așteptăm importurile în curs înainte de repornire
+IMPORT_WAIT_POLL = 10
+
+_dispatcher = None
+restart_requested = False
+
+
+def set_dispatcher(dp) -> None:
+    global _dispatcher
+    _dispatcher = dp
+
+
+async def wait_for_imports(on_wait=None, max_wait: float = IMPORT_WAIT_MAX, poll: float = IMPORT_WAIT_POLL) -> None:
+    """Așteaptă (cel mult max_wait) să se termine importurile de playlist, ca să nu le tăiem la jumătate."""
+    waited, announced = 0.0, False
+    while active_imports and waited < max_wait:
+        if not announced and on_wait is not None:
+            await on_wait(len(active_imports))
+            announced = True
+        log.info("Repornire amânată: %s importuri în curs", len(active_imports))
+        await asyncio.sleep(poll)
+        waited += poll
+    if active_imports:
+        log.warning("Repornesc deși %s importuri rulează încă (am așteptat %s s)", len(active_imports), int(waited))
+
+
+async def request_restart() -> None:
+    """Oprește polling-ul; bot.main() închide totul curat și iese cu RESTART_EXIT."""
+    global restart_requested
+    restart_requested = True
+    log.info("Repornire cerută: opresc polling-ul")
+    if _dispatcher is not None:
+        await _dispatcher.stop_polling()

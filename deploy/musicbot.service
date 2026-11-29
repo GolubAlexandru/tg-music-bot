@@ -12,9 +12,11 @@ Environment=PYTHONUNBUFFERED=1
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 ExecStart=@BOT_DIR@/.venv/bin/python bot.py
 # Codul 3 = rulează deja o copie (bot.lock): nu repornim în buclă.
+# Codul 4 = repornire cerută de /update (după actualizarea yt-dlp): Restart=on-failure o face.
 RestartPreventExitStatus=3
 Restart=on-failure
-RestartSec=15
+# 5 s: după /update botul revine repede.
+RestartSec=5
 TimeoutStopSec=30
 
 [Install]

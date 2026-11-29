@@ -12,11 +12,11 @@ import handlers
 EXPECTED_MESSAGE = [
     "cmd_language", "cmd_profile", "cmd_profile",
     "cmd_start_playlist", "cmd_start", "cmd_start", "cmd_start", "cmd_app",
-    "cmd_users", "cmd_allow", "cmd_remove",
+    "cmd_users", "cmd_allow", "cmd_remove", "cmd_update",
     "btn_search", "cmd_history", "cmd_history", "cmd_search", "cmd_random", "cmd_random",
     "on_text", "on_audio_file", "on_recognize", "on_other",
 ]
-EXPECTED_CALLBACK = ["cb_lang", "cb_access", "cb_import_stop", "cb_youtube", "cb_play"]
+EXPECTED_CALLBACK = ["cb_lang", "cb_access", "cb_update", "cb_import_stop", "cb_youtube", "cb_play"]
 EXPECTED_INLINE = ["on_inline"]
 
 

@@ -29,6 +29,12 @@ if "%CODE%"=="3" (
     echo [%date% %time%] Botul ruleaza deja intr-o alta fereastra - nu pornesc a doua copie.
     goto :eof
 )
+if "%CODE%"=="4" (
+    echo.
+    echo [%date% %time%] Repornesc dupa actualizare ^(/update^)...
+    powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='cloudflared.exe'\" | Where-Object { $_.CommandLine -like '*--url*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
+    goto run
+)
 if "%CODE%"=="0" (
     echo.
     echo [%date% %time%] Botul s-a oprit normal.

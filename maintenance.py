@@ -4,6 +4,7 @@ Funcțiile sunt blocante — botul le rulează prin asyncio.to_thread, în funda
 """
 
 import datetime as dt
+import importlib.metadata
 import logging
 import re
 import sqlite3
@@ -23,9 +24,17 @@ def _version_key(version: str) -> tuple[int, ...]:
     return tuple(int(x) for x in re.findall(r"\d+", version))
 
 
+def installed_ytdlp_version() -> str:
+    """Versiunea yt-dlp instalată ACUM pe disc (după un pip install, înainte de repornire, diferă de cea încărcată)."""
+    try:
+        return importlib.metadata.version("yt-dlp")
+    except importlib.metadata.PackageNotFoundError:
+        return yt_dlp.version.__version__
+
+
 def ytdlp_versions() -> tuple[str, str | None]:
     """(versiunea instalată, cea mai nouă de pe PyPI — sau None dacă PyPI nu răspunde)."""
-    current = yt_dlp.version.__version__
+    current = installed_ytdlp_version()
     try:
         r = requests.get("https://pypi.org/pypi/yt-dlp/json", timeout=20)
         r.raise_for_status()

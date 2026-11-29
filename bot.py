@@ -6,6 +6,7 @@ Punctul de intrare (pornit de start_bot.bat): jurnal, blocarea instanței, baza 
 
 import asyncio
 import contextlib
+import json
 import logging
 import os
 import sys
@@ -29,6 +30,7 @@ from handlers.profile import apply_language, set_menu_button
 from i18n import COMMAND_KEYS, COMMAND_NAMES, DEFAULT_LANG, LANGS, t
 from services.delivery import obtain_song, send_by_file_id
 from services.dispatch import handle_link
+from services import updater
 from services.importing import import_link
 from webapp import MusicWebApp
 
@@ -98,6 +100,24 @@ async def set_commands(bot: Bot) -> None:
             await bot.set_my_commands(admin_cmds, scope=BotCommandScopeChat(chat_id=admin))
 
 
+async def send_restart_notice(bot: Bot) -> None:
+    """După o repornire cerută de /update: „actualizat X → Y” adminului care a cerut-o (o singură dată)."""
+    raw = runtime.db.get_meta(updater.RESTART_NOTICE_KEY)
+    if not raw:
+        return
+    runtime.db.set_meta(updater.RESTART_NOTICE_KEY, "")
+    try:
+        notice = json.loads(raw)
+        chat_id = int(notice["chat_id"])
+    except (ValueError, KeyError, TypeError):
+        log.warning("Notă de repornire invalidă: %r", raw)
+        return
+    with contextlib.suppress(TelegramAPIError):
+        await bot.send_message(chat_id, t(runtime.user_lang(chat_id), "update_done",
+                                          old=notice.get("old", "?"), new=notice.get("new", "?")))
+    log.info("Notă de repornire trimisă lui %s", chat_id)
+
+
 def setup_logging() -> None:
     """Jurnal în consolă și în logs/bot.log (util când botul pornește din Task Scheduler)."""
     fmt = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -110,7 +130,8 @@ def setup_logging() -> None:
     logging.basicConfig(level=config.LOG_LEVEL, handlers=[file_handler, console])
 
 
-async def main() -> None:
+async def main() -> int:
+    """Întoarce codul de ieșire: 0 = oprire normală, RESTART_EXIT = repornire cerută de /update."""
     setup_logging()
     lock = instance_lock.InstanceLock(LOCK_PATH)
     if not lock.acquire():
@@ -126,6 +147,7 @@ async def main() -> None:
     bot = Bot(config.BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher()
     handlers.setup(dp)
+    runtime.set_dispatcher(dp)
 
     await set_commands(bot)
     runner, tunnel_proc = await start_webapp(bot)
@@ -133,6 +155,7 @@ async def main() -> None:
              len(config.ALLOWED_USER_IDS), len(access_control.approved_ids()))
     maint = asyncio.create_task(jobs.maintenance_loop(bot))  # nu blochează pornirea
     backfill = asyncio.create_task(jobs.color_backfill())
+    await send_restart_notice(bot)
     try:
         await dp.start_polling(bot)
     finally:
@@ -144,8 +167,14 @@ async def main() -> None:
             await runner.cleanup()
         runtime.get_db().close()
         lock.release()
+    if runtime.restart_requested:
+        log.info("Ies cu codul %s: supervizorul (systemd / start_bot.bat) repornește botul", runtime.RESTART_EXIT)
+        return runtime.RESTART_EXIT
+    return 0
 
 
 if __name__ == "__main__":
+    exit_code = 0
     with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(main())
+        exit_code = asyncio.run(main())
+    sys.exit(exit_code or 0)
