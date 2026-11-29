@@ -32,7 +32,8 @@ def _parse_ids(name: str) -> list[int]:
 _allowed = _parse_ids("ALLOWED_USER_IDS")
 ALLOWED_USER_IDS = set(_allowed)
 if not ALLOWED_USER_IDS:
-    print("[ATENȚIE] ALLOWED_USER_IDS e gol: botul va răspunde oricui doar cu ID-ul lui.")
+    print("[ATENȚIE] ALLOWED_USER_IDS e gol: nu există niciun admin, deci nimeni nu poate aproba cererile de acces. "
+          "Pune măcar ID-ul tău în ALLOWED_USER_IDS (sau ADMIN_USER_IDS).")
 
 # Adminii pot șterge orice melodie din bibliotecă (ceilalți doar ce au adăugat ei).
 # Implicit: primul ID din ALLOWED_USER_IDS.

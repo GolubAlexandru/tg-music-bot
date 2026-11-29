@@ -314,3 +314,11 @@ def test_monthly_recap_includes_approved_excludes_removed(rdb, monkeypatch):
     bot = FakeBot()
     asyncio.run(jobs.send_monthly_recaps(bot, today=dt.date(2026, 12, 1)))
     assert {s[0] for s in bot.sent} == {STRANGER}
+
+
+def test_admin_outside_allowed_list_is_allowed_and_permanent(rdb, monkeypatch):
+    """Un admin din ADMIN_USER_IDS care nu e și în ALLOWED_USER_IDS trebuie să poată aproba cereri."""
+    import config
+    monkeypatch.setattr(config, "ADMIN_USER_IDS", {ADMIN, 99})
+    assert access_control.is_allowed(99)
+    assert access_control.remove(99, ADMIN) is Result.ENV_USER     # adminii nu pot fi scoși din Telegram

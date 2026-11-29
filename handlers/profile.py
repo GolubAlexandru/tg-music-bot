@@ -2,6 +2,7 @@
 
 import contextlib
 import html
+import logging
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
@@ -14,6 +15,8 @@ from formatting import format_date
 from i18n import LANGS, all_variants, t
 from keyboards import app_keyboard, lang_keyboard, main_menu
 from runtime import db
+
+log = logging.getLogger("music_bot.profile")
 
 router = Router(name="profile")
 
@@ -55,7 +58,9 @@ async def send_profile(message: Message, user: User, lang: str) -> None:
     name = html.escape(user.full_name)
     if user.username:
         name += f" (@{html.escape(user.username)})"
-    text = t(lang, "profile", name=name, id=user.id, lang=LANGS[lang],
+    # câmpul se numește {language}: „lang” e deja primul argument al lui t() (dădea TypeError)
+    log.debug("[FIX] send_profile: profil pentru %s în limba %s", user.id, lang)
+    text = t(lang, "profile", name=name, id=user.id, language=LANGS[lang],
              added=stats["added"], total=stats["total"], since=format_date(row["created_at"] if row else None))
 
     kb = InlineKeyboardBuilder()

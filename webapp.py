@@ -1,7 +1,7 @@
 """Serverul pentru aplicația din Telegram (Mini App): pagina + un API mic.
 
 Fiecare cerere către /api e verificată cu semnătura Telegram (initData), deci doar
-utilizatorii din ALLOWED_USER_IDS pot vedea sau reda melodii.
+utilizatorii permiși (access_control: .env + aprobați din Telegram) pot vedea sau reda melodii.
 """
 
 import asyncio

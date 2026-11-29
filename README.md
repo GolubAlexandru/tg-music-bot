@@ -81,7 +81,7 @@ inline, în aplicație (Mini App) și la rezumatul lunar / sincronizare.
   anunțați din nou. În grupuri, mesajele necunoscuților sunt ignorate.
 - Cine e **refuzat** nu mai poate crea cereri noi (primește doar ID-ul); îl poți aproba oricând cu `/allow <id>`.
 - Cine e **scos** cu `/remove` își pierde accesul imediat și poate cere din nou.
-- ID-urile din `ALLOWED_USER_IDS` (`.env`) au acces **mereu** și nu pot fi scoase din Telegram — așa nu
+- ID-urile din `ALLOWED_USER_IDS` și `ADMIN_USER_IDS` (`.env`) au acces **mereu** și nu pot fi scoase din Telegram — așa nu
   îți poți pierde niciodată accesul. Aprobații din Telegram sunt ținuți în bază (tabelul `users`).
 
 ## Mod inline

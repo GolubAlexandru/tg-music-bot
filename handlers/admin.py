@@ -100,7 +100,7 @@ async def cmd_users(message: Message, lang: str) -> None:
     pending = [r for r in rows if r["access"] == access_control.PENDING]
     await message.answer(t(
         lang, "users_list",
-        env=_lines(sorted(config.ALLOWED_USER_IDS), _user_label),
+        env=_lines(sorted(config.ALLOWED_USER_IDS | config.ADMIN_USER_IDS), _user_label),
         approved=_lines(approved, lambda r: _user_label(r["user_id"])),
         pending=_lines(pending, lambda r: _user_label(r["user_id"])),
     ))

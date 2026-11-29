@@ -34,7 +34,8 @@ def load() -> None:
 
 
 def is_env_user(user_id: int) -> bool:
-    return user_id in config.ALLOWED_USER_IDS
+    """Permis din .env: ALLOWED_USER_IDS sau ADMIN_USER_IDS (un admin trebuie să poată aproba cereri)."""
+    return user_id in config.ALLOWED_USER_IDS or user_id in config.ADMIN_USER_IDS
 
 
 def is_admin(user_id: int) -> bool:
@@ -42,9 +43,11 @@ def is_admin(user_id: int) -> bool:
 
 
 def is_allowed(user_id: int | None) -> bool:
-    allowed = user_id is not None and (user_id in config.ALLOWED_USER_IDS or user_id in _approved)
+    allowed = user_id is not None and (is_env_user(user_id) or user_id in _approved)
     if not allowed:
         log.debug("Acces refuzat pentru %s", user_id)
+    elif user_id not in config.ALLOWED_USER_IDS and user_id in config.ADMIN_USER_IDS:
+        log.debug("[FIX] acces permis adminului %s (nu e în ALLOWED_USER_IDS)", user_id)
     return allowed
 
 
