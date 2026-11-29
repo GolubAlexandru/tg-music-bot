@@ -15,8 +15,9 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import BotCommand, MenuButtonDefault, MenuButtonWebApp, WebAppInfo
+from aiogram.types import BotCommand, BotCommandScopeChat, MenuButtonDefault, MenuButtonWebApp, WebAppInfo
 
+import access_control
 import config
 import handlers
 import importer
@@ -74,7 +75,8 @@ async def start_webapp(bot: Bot):
         menu_button=MenuButtonWebApp(text=t(DEFAULT_LANG, "menu_btn"), web_app=WebAppInfo(url=webapp_url))
     )
     for user in runtime.db.users_with_lang():
-        await set_menu_button(bot, user["user_id"], user["lang"])
+        if access_control.is_allowed(user["user_id"]):   # nu și celor scoși / refuzați
+            await set_menu_button(bot, user["user_id"], user["lang"])
     log.info("Aplicația e disponibilă la %s", webapp_url)
     return runner, tunnel_proc
 
@@ -87,6 +89,13 @@ async def set_commands(bot: Bot) -> None:
     await bot.set_my_commands(commands(DEFAULT_LANG))
     for lang in LANGS:
         await bot.set_my_commands(commands(lang), language_code=lang)
+    # Adminii văd în meniu și comenzile lor (ceilalți nu le văd și nici nu le pot folosi).
+    for admin in config.ADMIN_USER_IDS:
+        lang = runtime.user_lang(admin)
+        admin_cmds = commands(lang) + [BotCommand(command="users", description=t(lang, "cmd_users")),
+                                       BotCommand(command="update", description=t(lang, "cmd_update"))]
+        with contextlib.suppress(TelegramAPIError):  # adminul n-a pornit încă botul
+            await bot.set_my_commands(admin_cmds, scope=BotCommandScopeChat(chat_id=admin))
 
 
 def setup_logging() -> None:
@@ -113,13 +122,15 @@ async def main() -> None:
         sys.exit("[EROARE] Nu găsesc ffmpeg. Instalează-l sau setează FFMPEG_PATH în .env.")
 
     runtime.init_db()   # abia acum, după blocare: a doua copie nu atinge baza
+    access_control.load()
     bot = Bot(config.BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher()
     handlers.setup(dp)
 
     await set_commands(bot)
     runner, tunnel_proc = await start_webapp(bot)
-    log.info("Botul pornește. Utilizatori permiși: %s", sorted(config.ALLOWED_USER_IDS))
+    log.info("Botul pornește. Utilizatori permiși: %s din .env + %s aprobați din Telegram",
+             len(config.ALLOWED_USER_IDS), len(access_control.approved_ids()))
     maint = asyncio.create_task(jobs.maintenance_loop(bot))  # nu blochează pornirea
     backfill = asyncio.create_task(jobs.color_backfill())
     try:

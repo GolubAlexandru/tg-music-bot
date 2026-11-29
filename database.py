@@ -362,6 +362,61 @@ class Database:
                 (user_id, lang),
             )
 
+    # ---------------------------------------------------------- acces aprobat din Telegram
+
+    def request_access(self, user_id: int, first_name: str | None, username: str | None) -> str | None:
+        """Cerere de acces de la un necunoscut. Întoarce starea de DINAINTE (None = prima oară).
+
+        Devine „pending” doar din None sau „removed”; „pending” / „rejected” / „approved” rămân neschimbate.
+        """
+        with self._connect() as conn:
+            row = conn.execute("SELECT access FROM users WHERE user_id = ?", (user_id,)).fetchone()
+            previous = row["access"] if row else None
+            conn.execute(
+                """
+                INSERT INTO users (user_id, first_name, username, access, access_at)
+                VALUES (?, ?, ?, 'pending', CURRENT_TIMESTAMP)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    first_name = excluded.first_name,
+                    username   = excluded.username,
+                    access     = CASE WHEN users.access IS NULL OR users.access = 'removed'
+                                      THEN 'pending' ELSE users.access END,
+                    access_at  = CASE WHEN users.access IS NULL OR users.access = 'removed'
+                                      THEN CURRENT_TIMESTAMP ELSE users.access_at END
+                """,
+                (user_id, first_name, username),
+            )
+        log.debug("request_access %s: stare anterioară %s", user_id, previous)
+        return previous
+
+    def set_access(self, user_id: int, state: str | None, by: int | None) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO users (user_id, access, access_by, access_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(user_id) DO UPDATE SET access = excluded.access, access_by = excluded.access_by,
+                                                   access_at = excluded.access_at
+                """,
+                (user_id, state, by),
+            )
+        log.debug("set_access %s → %s (de %s)", user_id, state, by)
+
+    def access_state(self, user_id: int) -> str | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT access FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        return row["access"] if row else None
+
+    def approved_ids(self) -> set[int]:
+        with self._connect() as conn:
+            return {r[0] for r in conn.execute("SELECT user_id FROM users WHERE access = 'approved'")}
+
+    def access_list(self) -> list[sqlite3.Row]:
+        """Aprobații și cererile în așteptare, cu nume și dată (pentru /users)."""
+        with self._connect() as conn:
+            return conn.execute(
+                "SELECT * FROM users WHERE access IN ('approved', 'pending') ORDER BY access, access_at"
+            ).fetchall()
+
     def users_with_lang(self) -> list[sqlite3.Row]:
         with self._connect() as conn:
             return conn.execute("SELECT * FROM users WHERE lang IS NOT NULL").fetchall()

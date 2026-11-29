@@ -59,9 +59,20 @@ def m002_playlist_source(conn: sqlite3.Connection) -> None:
         log.info("Migrare v2: sursa completată din descriere pentru %s playlisturi", filled)
 
 
+def m003_user_access(conn: sqlite3.Connection) -> None:
+    """Accesul aprobat din Telegram: starea fiecărui utilizator (NULL = necunoscut / din .env)."""
+    users = _columns(conn, "users")
+    for name, ddl in (("access", "TEXT"),          # pending | approved | rejected | removed
+                      ("access_by", "INTEGER"),    # adminul care a decis
+                      ("access_at", "TEXT")):      # când s-a schimbat starea
+        if name not in users:
+            conn.execute(f"ALTER TABLE users ADD COLUMN {name} {ddl}")
+
+
 MIGRATIONS: list[tuple[int, Callable[[sqlite3.Connection], None]]] = [
     (1, m001_legacy_columns),
     (2, m002_playlist_source),
+    (3, m003_user_access),
 ]
 LATEST_VERSION = MIGRATIONS[-1][0]
 

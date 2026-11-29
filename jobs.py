@@ -9,6 +9,7 @@ import logging
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 
+import access_control
 import config
 import maintenance
 from i18n import month_name, t
@@ -77,7 +78,7 @@ async def send_monthly_recaps(bot: Bot, today: dt.date | None = None) -> int:
     sent = 0
     for user in db.users_with_lang():
         uid, lang = user["user_id"], user["lang"]
-        if uid not in config.ALLOWED_USER_IDS:
+        if not access_control.is_allowed(uid):
             continue
         plays = db.month_play_count(uid, start, end)
         if not plays:

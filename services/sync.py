@@ -8,7 +8,7 @@ import logging
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 
-import config
+import access_control
 import importer
 from database import source_url
 from i18n import t
@@ -59,7 +59,7 @@ async def sync_playlist(bot: Bot, row) -> int:
 async def sync_playlists(bot: Bot) -> None:
     """O dată pe zi: playlisturile importate (cu sincronizarea pornită) sunt recitite din sursă."""
     for row in await asyncio.to_thread(db.playlists_to_sync):
-        if row["owner_id"] not in config.ALLOWED_USER_IDS:
+        if not access_control.is_allowed(row["owner_id"]):
             db.mark_synced(row["id"])
             continue
         added = await sync_playlist(bot, row)

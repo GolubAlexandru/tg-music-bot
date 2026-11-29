@@ -446,18 +446,139 @@ TEXTS: dict[str, dict[str, str]] = {
     # ------------------------------------------------------------ întreținere (pentru admini)
     "ytdlp_update": {
         "ro": "🆕 A apărut o versiune nouă de yt-dlp: <b>{latest}</b> (acum e instalată {current}).\n"
-              "Dacă descărcările de pe YouTube încep să dea erori, actualizează cu:\n"
-              "<code>.venv\\Scripts\\pip install -U \"yt-dlp[default]\"</code>\n"
-              "apoi repornește botul.",
+              "Apasă butonul de mai jos (sau trimite /update): botul o instalează, rulează testele "
+              "și se repornește.",
         "en": "🆕 A new yt-dlp version is out: <b>{latest}</b> (installed: {current}).\n"
-              "If YouTube downloads start failing, update with:\n"
-              "<code>.venv\\Scripts\\pip install -U \"yt-dlp[default]\"</code>\n"
-              "then restart the bot.",
+              "Tap the button below (or send /update): the bot installs it, runs the tests and restarts.",
         "ru": "🆕 Вышла новая версия yt-dlp: <b>{latest}</b> (установлена {current}).\n"
-              "Если загрузки с YouTube начнут падать, обнови командой:\n"
-              "<code>.venv\\Scripts\\pip install -U \"yt-dlp[default]\"</code>\n"
-              "и перезапусти бота.",
+              "Нажми кнопку ниже (или отправь /update): бот установит её, прогонит тесты и перезапустится.",
     },
+    "update_btn": {"ro": "⬆️ Actualizează acum", "en": "⬆️ Update now", "ru": "⬆️ Обновить сейчас"},
+    "update_start": {
+        "ro": "⏳ Actualizez yt-dlp (acum {current})…",
+        "en": "⏳ Updating yt-dlp (currently {current})…",
+        "ru": "⏳ Обновляю yt-dlp (сейчас {current})…",
+    },
+    "update_step_tests": {
+        "ro": "🧪 yt-dlp {old} → {new} instalat. Rulez testele…",
+        "en": "🧪 yt-dlp {old} → {new} installed. Running the tests…",
+        "ru": "🧪 yt-dlp {old} → {new} установлен. Запускаю тесты…",
+    },
+    "update_uptodate": {
+        "ro": "✅ yt-dlp e deja la zi ({current}). Nu repornesc nimic.",
+        "en": "✅ yt-dlp is already up to date ({current}). Nothing to restart.",
+        "ru": "✅ yt-dlp уже свежий ({current}). Перезапуск не нужен.",
+    },
+    "update_no_tests": {
+        "ro": "⚠️ pytest nu e instalat, așa că testele au fost sărite "
+              "(instalează-l cu <code>pip install -r requirements-dev.txt</code>).",
+        "en": "⚠️ pytest is not installed, so the tests were skipped "
+              "(install it with <code>pip install -r requirements-dev.txt</code>).",
+        "ru": "⚠️ pytest не установлен, тесты пропущены "
+              "(установи: <code>pip install -r requirements-dev.txt</code>).",
+    },
+    "update_failed": {
+        "ro": "❌ Actualizarea a eșuat la pasul <b>{step}</b>. Botul NU a fost repornit.\n<pre>{output}</pre>",
+        "en": "❌ The update failed at step <b>{step}</b>. The bot was NOT restarted.\n<pre>{output}</pre>",
+        "ru": "❌ Обновление упало на шаге <b>{step}</b>. Бот НЕ перезапущен.\n<pre>{output}</pre>",
+    },
+    "update_rolled_back": {
+        "ro": "↩️ Am revenit la yt-dlp {old}.",
+        "en": "↩️ Rolled back to yt-dlp {old}.",
+        "ru": "↩️ Вернул yt-dlp {old}.",
+    },
+    "update_rollback_failed": {
+        "ro": "⚠️ Nu am reușit să revin la yt-dlp {old} — verifică botul pe server.",
+        "en": "⚠️ Could not roll back to yt-dlp {old} — check the bot on the server.",
+        "ru": "⚠️ Не удалось вернуть yt-dlp {old} — проверь бота на сервере.",
+    },
+    "update_wait_imports": {
+        "ro": "⏸ Aștept să se termine {count} import(uri) de playlist înainte de repornire…",
+        "en": "⏸ Waiting for {count} playlist import(s) to finish before restarting…",
+        "ru": "⏸ Жду завершения импорта плейлистов ({count}) перед перезапуском…",
+    },
+    "update_restarting": {
+        "ro": "🔄 Testele au trecut. Repornesc botul cu yt-dlp {new}…",
+        "en": "🔄 Tests passed. Restarting the bot with yt-dlp {new}…",
+        "ru": "🔄 Тесты прошли. Перезапускаю бота с yt-dlp {new}…",
+    },
+    "update_done": {
+        "ro": "✅ Botul a repornit. yt-dlp {old} → {new}.",
+        "en": "✅ The bot restarted. yt-dlp {old} → {new}.",
+        "ru": "✅ Бот перезапущен. yt-dlp {old} → {new}.",
+    },
+    "update_busy": {
+        "ro": "⏳ O actualizare rulează deja.",
+        "en": "⏳ An update is already running.",
+        "ru": "⏳ Обновление уже идёт.",
+    },
+    # ------------------------------------------------------------ acces aprobat din Telegram
+    "access_requested": {
+        "ro": "👋 Botul e privat. Am trimis adminilor o cerere de acces pentru tine — "
+              "îți scriu aici când o aprobă.\nID-ul tău: <code>{id}</code>",
+        "en": "👋 This bot is private. I sent the admins an access request for you — "
+              "I'll write here once it's approved.\nYour ID: <code>{id}</code>",
+        "ru": "👋 Бот приватный. Я отправил админам запрос на доступ — "
+              "напишу сюда, когда его одобрят.\nТвой ID: <code>{id}</code>",
+    },
+    "access_pending": {
+        "ro": "⏳ Cererea ta de acces așteaptă aprobarea adminului.\nID-ul tău: <code>{id}</code>",
+        "en": "⏳ Your access request is waiting for the admin.\nYour ID: <code>{id}</code>",
+        "ru": "⏳ Запрос на доступ ждёт одобрения админа.\nТвой ID: <code>{id}</code>",
+    },
+    "access_request": {
+        "ro": "🙋 Cerere de acces nouă:\n<b>{name}</b> {username}\nID: <code>{id}</code>",
+        "en": "🙋 New access request:\n<b>{name}</b> {username}\nID: <code>{id}</code>",
+        "ru": "🙋 Новый запрос на доступ:\n<b>{name}</b> {username}\nID: <code>{id}</code>",
+    },
+    "access_btn_ok": {"ro": "✅ Aprobă", "en": "✅ Approve", "ru": "✅ Одобрить"},
+    "access_btn_no": {"ro": "❌ Refuză", "en": "❌ Reject", "ru": "❌ Отклонить"},
+    "access_ok_admin": {"ro": "✅ Aprobat de {admin}.", "en": "✅ Approved by {admin}.", "ru": "✅ Одобрено ({admin})."},
+    "access_no_admin": {"ro": "❌ Refuzat de {admin}.", "en": "❌ Rejected by {admin}.", "ru": "❌ Отклонено ({admin})."},
+    "access_decided": {
+        "ro": "Cererea a fost deja decisă: {state}.",
+        "en": "This request was already decided: {state}.",
+        "ru": "Запрос уже обработан: {state}.",
+    },
+    "access_approved_user": {
+        "ro": "🎉 Adminul ți-a aprobat accesul! Alege limba ca să începem.",
+        "en": "🎉 The admin approved your access! Choose a language to get started.",
+        "ru": "🎉 Админ одобрил доступ! Выбери язык, чтобы начать.",
+    },
+    "access_rejected_user": {
+        "ro": "Cererea ta de acces nu a fost aprobată.",
+        "en": "Your access request was not approved.",
+        "ru": "Запрос на доступ не одобрен.",
+    },
+    "users_list": {
+        "ro": "👥 <b>Utilizatori</b>\n\n<b>Din .env (permanent):</b>\n{env}\n\n<b>Aprobați:</b>\n{approved}"
+              "\n\n<b>În așteptare:</b>\n{pending}\n\nScoate accesul: <code>/remove ID</code> · "
+              "aprobă manual: <code>/allow ID</code>",
+        "en": "👥 <b>Users</b>\n\n<b>From .env (permanent):</b>\n{env}\n\n<b>Approved:</b>\n{approved}"
+              "\n\n<b>Pending:</b>\n{pending}\n\nRemove access: <code>/remove ID</code> · "
+              "approve manually: <code>/allow ID</code>",
+        "ru": "👥 <b>Пользователи</b>\n\n<b>Из .env (навсегда):</b>\n{env}\n\n<b>Одобрены:</b>\n{approved}"
+              "\n\n<b>Ждут:</b>\n{pending}\n\nЗабрать доступ: <code>/remove ID</code> · "
+              "одобрить вручную: <code>/allow ID</code>",
+    },
+    "admin_usage_id": {
+        "ro": "Scrie și ID-ul, de ex. <code>/{cmd} 123456789</code>",
+        "en": "Add the ID, e.g. <code>/{cmd} 123456789</code>",
+        "ru": "Укажи ID, например <code>/{cmd} 123456789</code>",
+    },
+    "allow_ok": {"ro": "✅ {id} are acum acces.", "en": "✅ {id} now has access.", "ru": "✅ У {id} теперь есть доступ."},
+    "allow_already": {"ro": "{id} are deja acces.", "en": "{id} already has access.", "ru": "У {id} уже есть доступ."},
+    "remove_ok": {"ro": "🚫 Am scos accesul pentru {id}.", "en": "🚫 Access removed for {id}.",
+                  "ru": "🚫 Доступ для {id} закрыт."},
+    "remove_env": {
+        "ro": "{id} e în ALLOWED_USER_IDS din .env și rămâne mereu permis. Scoate-l de acolo dacă vrei.",
+        "en": "{id} is in ALLOWED_USER_IDS in .env and is always allowed. Remove it there if needed.",
+        "ru": "{id} указан в ALLOWED_USER_IDS в .env и разрешён всегда. Убери его оттуда, если нужно.",
+    },
+    "remove_self": {"ro": "Nu îți poți scoate singur accesul.", "en": "You can't remove your own access.",
+                    "ru": "Нельзя забрать доступ у самого себя."},
+    "remove_none": {"ro": "{id} nu avea acces aprobat.", "en": "{id} had no approved access.",
+                    "ru": "У {id} не было одобренного доступа."},
     # ------------------------------------------------------------ descrieri comenzi
     "cmd_start": {"ro": "Instrucțiuni", "en": "Instructions", "ru": "Инструкция"},
     "cmd_menu": {"ro": "Arată meniul", "en": "Show the menu", "ru": "Показать меню"},
@@ -467,6 +588,10 @@ TEXTS: dict[str, dict[str, str]] = {
     "cmd_random": {"ro": "O melodie aleatorie", "en": "A random song", "ru": "Случайная песня"},
     "cmd_profile": {"ro": "Profilul tău", "en": "Your profile", "ru": "Твой профиль"},
     "cmd_language": {"ro": "Schimbă limba", "en": "Change language", "ru": "Сменить язык"},
+    "cmd_users": {"ro": "Utilizatori și cereri (admin)", "en": "Users and requests (admin)",
+                  "ru": "Пользователи и запросы (админ)"},
+    "cmd_update": {"ro": "Actualizează yt-dlp și repornește (admin)", "en": "Update yt-dlp and restart (admin)",
+                   "ru": "Обновить yt-dlp и перезапустить (админ)"},
 }
 
 # Numele comenzilor afișate în meniul Telegram, pe limbi (toate funcționează în orice limbă).

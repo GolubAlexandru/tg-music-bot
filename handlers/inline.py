@@ -5,7 +5,7 @@ import asyncio
 from aiogram import Router
 from aiogram.types import InlineQuery, InlineQueryResultCachedAudio
 
-import config
+import access_control
 from runtime import db
 
 router = Router(name="inline")
@@ -16,8 +16,9 @@ INLINE_PAGE = 50  # limita Telegram pentru un răspuns inline
 @router.inline_query()
 async def on_inline(query: InlineQuery) -> None:
     """@bot <text> în orice chat → melodiile din bibliotecă, trimise direct după file_id."""
-    if query.from_user.id not in config.ALLOWED_USER_IDS:
-        await query.answer([], is_personal=True, cache_time=300)
+    if not access_control.is_allowed(query.from_user.id):
+        # cache scurt: un utilizator abia aprobat trebuie să vadă rezultate imediat, nu după 5 minute
+        await query.answer([], is_personal=True, cache_time=5)
         return
     try:
         offset = max(0, int(query.offset or 0))

@@ -20,6 +20,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.utils.web_app import safe_parse_webapp_init_data
 
+import access_control
 import audio_cache
 import config
 import events
@@ -168,7 +169,7 @@ class MusicWebApp:
             return web.json_response({"error": "open_in_tg"}, status=401)
         if time.time() - data.auth_date.timestamp() > INIT_DATA_TTL:
             return web.json_response({"error": "expired"}, status=401)
-        if not data.user or data.user.id not in config.ALLOWED_USER_IDS:
+        if not data.user or not access_control.is_allowed(data.user.id):
             uid = data.user.id if data.user else "?"
             return web.json_response({"error": "forbidden", "id": uid}, status=403)
         request["user_id"] = data.user.id
@@ -460,7 +461,7 @@ class MusicWebApp:
             sig = request.query["sig"]
         except (KeyError, ValueError):
             raise web.HTTPForbidden()
-        if (exp < time.time() or uid not in config.ALLOWED_USER_IDS
+        if (exp < time.time() or not access_control.is_allowed(uid)
                 or not hmac.compare_digest(sig, _sign(song_id, uid, exp))):
             raise web.HTTPForbidden()
         row = self.db.get(song_id)

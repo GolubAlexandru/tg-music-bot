@@ -44,3 +44,19 @@ def songs_keyboard(rows) -> InlineKeyboardMarkup:
         kb.button(text=song_label(row), callback_data=f"play:{row['id']}")
     kb.adjust(1)
     return kb.as_markup()
+
+
+def access_keyboard(user_id: int, lang: str) -> InlineKeyboardMarkup:
+    """Butoanele din cererea de acces trimisă adminilor."""
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "access_btn_ok"), callback_data=f"acc:ok:{user_id}")
+    kb.button(text=t(lang, "access_btn_no"), callback_data=f"acc:no:{user_id}")
+    kb.adjust(2)
+    return kb.as_markup()
+
+
+def update_keyboard(lang: str) -> InlineKeyboardMarkup:
+    """Butonul „Actualizează acum” din anunțul de yt-dlp nou."""
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "update_btn"), callback_data="upd:now")
+    return kb.as_markup()
