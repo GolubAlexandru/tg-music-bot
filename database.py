@@ -417,6 +417,20 @@ class Database:
                 "SELECT * FROM users WHERE access IN ('approved', 'pending') ORDER BY access, access_at"
             ).fetchall()
 
+    # ---------------------------------------------------------- tema aplicației
+
+    def get_theme(self, user_id: int) -> str | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT theme FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        return row["theme"] if row else None
+
+    def set_theme(self, user_id: int, theme: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO users (user_id, theme) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET theme = excluded.theme",
+                (user_id, theme),
+            )
+
     def users_with_lang(self) -> list[sqlite3.Row]:
         with self._connect() as conn:
             return conn.execute("SELECT * FROM users WHERE lang IS NOT NULL").fetchall()

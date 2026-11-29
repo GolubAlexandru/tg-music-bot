@@ -69,10 +69,17 @@ def m003_user_access(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE users ADD COLUMN {name} {ddl}")
 
 
+def m004_user_theme(conn: sqlite3.Connection) -> None:
+    """Tema aplicației aleasă de fiecare utilizator (NULL = „telegram”, culorile clientului)."""
+    if "theme" not in _columns(conn, "users"):
+        conn.execute("ALTER TABLE users ADD COLUMN theme TEXT")
+
+
 MIGRATIONS: list[tuple[int, Callable[[sqlite3.Connection], None]]] = [
     (1, m001_legacy_columns),
     (2, m002_playlist_source),
     (3, m003_user_access),
+    (4, m004_user_theme),
 ]
 LATEST_VERSION = MIGRATIONS[-1][0]
 

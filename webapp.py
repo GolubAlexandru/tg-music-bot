@@ -27,6 +27,7 @@ import events
 import importer
 import lyrics
 import stats as stats_mod
+import themes
 from database import Database, source_url
 from i18n import DEFAULT_LANG, LANGS, t
 
@@ -260,6 +261,7 @@ class MusicWebApp:
         return web.json_response({
             "id": tg_user.id,
             "lang": row["lang"],
+            "theme": row["theme"] or themes.DEFAULT,
             "since": row["created_at"],
             "bot_username": bot_user.username,
             # Linkul t.me/bot?startapp= deschide „Main Mini App” setată în @BotFather, deci merge doar
@@ -278,6 +280,20 @@ class MusicWebApp:
             return web.json_response({"error": "bad_lang"}, status=400)
         await self.set_lang(request["user_id"], lang)
         return web.json_response({"ok": True, "lang": lang})
+
+    async def theme(self, request: web.Request) -> web.Response:
+        """Tema aleasă se ține în bază: aceeași pe orice telefon."""
+        try:
+            theme = (await request.json())["theme"]
+        except (ValueError, KeyError, TypeError):
+            theme = None
+        uid = request["user_id"]
+        if not themes.is_valid(theme):
+            log.warning("Temă respinsă pentru %s: %r", uid, theme)
+            return web.json_response({"error": "bad_theme"}, status=400)
+        await asyncio.to_thread(self.db.set_theme, uid, theme)
+        log.info("Tema lui %s: %s", uid, theme)
+        return web.json_response({"ok": True, "theme": theme})
 
     async def songs(self, request: web.Request) -> web.Response:
         """Biblioteca, pe pagini: ?limit=&offset= (și ?q= pentru căutare, ?filter=favorites)."""
@@ -624,6 +640,7 @@ class MusicWebApp:
         app.router.add_get("/api/me", self.me)
         app.router.add_get("/api/events", self.events)
         app.router.add_post("/api/lang", self.lang)
+        app.router.add_post("/api/theme", self.theme)
         app.router.add_get("/api/songs", self.songs)
         app.router.add_get("/api/search_online", self.search_online)
         app.router.add_post("/api/fetch", self.fetch)
