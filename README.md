@@ -22,7 +22,8 @@ Ai nevoie de **ffmpeg** în PATH (sau setează `FFMPEG_PATH` în `.env`).
 Pentru YouTube, yt-dlp recomandă și un runtime JavaScript (**deno**): `winget install DenoLand.Deno`.
 Fără el, unele videoclipuri pot da erori.
 
-Nu-ți știi ID-ul de Telegram? Pornește botul și scrie-i ceva — îți răspunde cu el.
+Nu-ți știi ID-ul de Telegram? Pornește botul și scrie-i ceva — îți răspunde cu el. Pe ceilalți nu mai e
+nevoie să-i treci în `.env`: îi aprobi din Telegram (vezi „Utilizatori noi”).
 
 Dependențele sunt fixate în `requirements.txt` (în afară de `yt-dlp`, care trebuie ținut la zi).
 
@@ -41,6 +42,13 @@ Testele nu ating `songs.db`, `cache/`, Telegram sau rețeaua (folosesc o bază t
 - `/istoric` – ultimele 20 de melodii, ca butoane
 - `/cauta <text>` – caută în melodiile salvate (fără diacritice, ordinea cuvintelor nu contează)
 - `/random` – o melodie aleatorie
+
+Doar pentru admini (`ADMIN_USER_IDS`; ceilalți nu le văd în meniu și nici nu le pot folosi):
+
+- `/users` – cine are acces: din `.env`, aprobați din Telegram și cererile în așteptare
+- `/allow <id>` – dă acces manual (și cuiva refuzat înainte)
+- `/remove <id>` – scoate accesul imediat (nu și celor din `.env`)
+- `/update` – actualizează yt-dlp, rulează testele și repornește botul (vezi „Întreținere”)
 
 Poți trimite (sau da forward) și direct un **MP3 / fișier audio**: botul îl salvează în bibliotecă
 fără să descarce nimic (după `file_id`). Fișierele trimise „ca document” sunt reîncărcate ca audio
@@ -61,6 +69,20 @@ Music, Yandex, Deezer sau YouTube sunt recitite din sursă; piesele noi se adaug
 un mesaj. Se oprește per playlist din aplicație: playlist → ✎ Editează → „Sincronizare zilnică”.
 Sursa e ținută separat de descriere: poți edita descrierea liber, sincronizarea se oprește doar din
 comutatorul „Sincronizare zilnică”.
+
+## Utilizatori noi
+
+Botul e privat. Cine îi scrie și nu are acces primește „am trimis adminilor o cerere de acces”, iar
+fiecare admin primește **o singură dată** un mesaj cu numele, @username-ul și ID-ul persoanei, plus
+butoanele **✅ Aprobă** / **❌ Refuză**. Decizia se aplică imediat, fără repornire: în chat, în modul
+inline, în aplicație (Mini App) și la rezumatul lunar / sincronizare.
+
+- Cât timp cererea așteaptă, persoana primește doar „cererea așteaptă aprobarea” — adminii nu mai sunt
+  anunțați din nou. În grupuri, mesajele necunoscuților sunt ignorate.
+- Cine e **refuzat** nu mai poate crea cereri noi (primește doar ID-ul); îl poți aproba oricând cu `/allow <id>`.
+- Cine e **scos** cu `/remove` își pierde accesul imediat și poate cere din nou.
+- ID-urile din `ALLOWED_USER_IDS` (`.env`) au acces **mereu** și nu pot fi scoase din Telegram — așa nu
+  îți poți pierde niciodată accesul. Aprobații din Telegram sunt ținuți în bază (tabelul `users`).
 
 ## Mod inline
 
@@ -171,6 +193,10 @@ schimbă cu `LOG_LEVEL` în `.env` (`DEBUG`, `INFO` — implicit, `WARNING`, `ER
 oprește cu codul 3, iar `start_bot.bat` nu o mai repornește. Așa nu mai apare `TelegramConflictError`
 (două copii care își fură mesajele).
 
+**Codurile de ieșire:** `0` – oprire normală; `3` – rula deja o copie (nu se repornește); `4` – repornire
+cerută de `/update` (`start_bot.bat` și serviciul systemd pornesc botul imediat din nou); orice alt cod –
+eroare, repornire după 15 s (Windows) / 5 s (systemd).
+
 ### Task Scheduler (pornește singur la logarea în Windows)
 
 Varianta rapidă — în PowerShell (înlocuiește calea dacă ai mutat folderul):
@@ -203,12 +229,16 @@ De verificat: `schtasks /Run /TN "Bot muzica Telegram"` îl pornește imediat;
   Copia asta nu e ștearsă de rotația zilnică. Dacă o migrare eșuează, botul nu pornește, iar baza
   rămâne la versiunea de dinainte.
 - **yt-dlp**: la pornire (și apoi la fiecare 6 ore) botul verifică în fundal dacă pe PyPI e o
-  versiune nouă și le scrie adminilor (`ADMIN_USER_IDS`). YouTube se schimbă des; dacă descărcările
-  încep să eșueze, actualizează și repornește botul:
+  versiune nouă și le scrie adminilor (`ADMIN_USER_IDS`), cu butonul **⬆️ Actualizează acum**.
+  Butonul (sau comanda `/update`) face totul din Telegram, într-un singur mesaj care arată pașii:
+  1. actualizează doar yt-dlp (`pip install -U --upgrade-strategy only-if-needed "yt-dlp[default]"`);
+  2. rulează testele (fără tokenul real în mediu); dacă pytest lipsește, le sare și te anunță;
+  3. dacă pip sau testele eșuează, revine la versiunea de dinainte și **nu** repornește botul;
+  4. dacă totul trece, așteaptă importurile de playlist în curs (cel mult 30 min) și repornește botul
+     (codul 4); după pornire primești „yt-dlp X → Y”.
 
-```powershell
-.\.venv\Scripts\pip install -U "yt-dlp[default]"
-```
+  Manual merge în continuare: `.\.venv\Scripts\pip install -U "yt-dlp[default]"`, apoi repornește botul.
+  `/update` nu aduce **cod** nou — pentru asta folosește `deploy/update.sh` (vezi mai jos).
 
 ## Mutare pe server gratuit (Oracle Cloud + DuckDNS), cu Mini App
 
@@ -256,7 +286,9 @@ bot”). Exportă `cookies.txt` din browser (de pe un cont YouTube secundar, cu 
 | Doar yt-dlp la zi | `bash deploy/update.sh --no-code` |
 | Cod nou de pe PC | pe PC: `deploy\pack_for_server.ps1 -CodeOnly`, `scp` bundle-ul pe server, apoi `bash deploy/update.sh ~/musicbot.bundle` |
 
-`update.sh` rulează testele înainte de repornire; dacă pică, botul rămâne pe versiunea veche.
+`update.sh` rulează testele înainte de repornire; dacă pică, botul rămâne pe versiunea veche. Tot el
+recopiază serviciul systemd dacă `deploy/musicbot.service` s-a schimbat. Pentru yt-dlp e mai simplu
+`/update` din Telegram.
 
 ## Structura codului
 
@@ -270,6 +302,8 @@ bot”). Exportă `cookies.txt` din browser (de pe un cont YouTube secundar, cu 
 | `database.py`, `migrations.py` | Baza SQLite și migrările ei numerotate |
 | `downloader.py`, `importer.py` | yt-dlp + ffmpeg; citirea playlisturilor din Spotify / Apple / Yandex / Deezer |
 | `webapp.py`, `webapp/` | Serverul și pagina aplicației din Telegram (Mini App) |
+| `access_control.py`, `handlers/admin.py` | Cine are acces (`.env` + aprobați din Telegram), comenzile de admin |
+| `services/updater.py` | `/update`: yt-dlp nou, teste, revenire la eșec, repornire cu codul 4 |
 | `url_guard.py`, `instance_lock.py`, `audio_cache.py` | Refuzul linkurilor locale, o singură copie, cache-ul de MP3 |
 | `tests/` | Testele (`python -m pytest`) |
 | `deploy/` | Mutarea pe server Linux: `install.sh`, `update.sh`, serviciul systemd, `pack_for_server.ps1` |
