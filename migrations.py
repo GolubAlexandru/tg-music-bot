@@ -75,11 +75,32 @@ def m004_user_theme(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE users ADD COLUMN theme TEXT")
 
 
+def m005_invites(conn: sqlite3.Connection) -> None:
+    """Invitațiile: linkuri de o singură folosință create de utilizatori; adminul tot aprobă accesul."""
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS invites (
+            code        TEXT PRIMARY KEY,
+            inviter_id  INTEGER NOT NULL,
+            created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            expires_at  TEXT NOT NULL,
+            used_by     INTEGER,
+            used_at     TEXT,
+            revoked     INTEGER NOT NULL DEFAULT 0
+        )
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_invites_inviter ON invites(inviter_id)")
+    if "invited_by" not in _columns(conn, "users"):
+        conn.execute("ALTER TABLE users ADD COLUMN invited_by INTEGER")
+
+
 MIGRATIONS: list[tuple[int, Callable[[sqlite3.Connection], None]]] = [
     (1, m001_legacy_columns),
     (2, m002_playlist_source),
     (3, m003_user_access),
     (4, m004_user_theme),
+    (5, m005_invites),
 ]
 LATEST_VERSION = MIGRATIONS[-1][0]
 

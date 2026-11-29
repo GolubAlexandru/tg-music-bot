@@ -25,6 +25,7 @@ import audio_cache
 import config
 import events
 import importer
+import invites
 import lyrics
 import stats as stats_mod
 import themes
@@ -294,6 +295,47 @@ class MusicWebApp:
         await asyncio.to_thread(self.db.set_theme, uid, theme)
         log.info("Tema lui %s: %s", uid, theme)
         return web.json_response({"ok": True, "theme": theme})
+
+    # ---------------------------------------------------------------- invitații
+
+    def _invite_json(self, row, bot_username: str) -> dict:
+        return {
+            "code": row["code"],
+            "link": invites.link(bot_username, row["code"]),
+            "created_at": row["created_at"],
+            "expires_at": row["expires_at"],
+            "status": invites.status(row) if "expired" in row.keys() else "active",
+            "used_name": (row["used_name"] or (("@" + row["used_username"]) if row["used_username"] else None))
+            if "used_name" in row.keys() else None,
+            "used_access": row["used_access"] if "used_access" in row.keys() else None,
+        }
+
+    async def invites_create(self, request: web.Request) -> web.Response:
+        uid = request["user_id"]
+        try:
+            row = await asyncio.to_thread(invites.create, uid)
+        except invites.LimitReached:
+            return web.json_response({"error": "invite_limit", "n": invites.MAX_ACTIVE}, status=429)
+        bot_user = await self.bot.me()
+        return web.json_response({**self._invite_json(row, bot_user.username), "days": invites.INVITE_DAYS})
+
+    async def invites_list(self, request: web.Request) -> web.Response:
+        uid = request["user_id"]
+        rows = await asyncio.to_thread(self.db.invites_of, uid)
+        bot_user = await self.bot.me()
+        return web.json_response({
+            "invites": [self._invite_json(r, bot_user.username) for r in rows],
+            "limit": None if access_control.is_admin(uid) else invites.MAX_ACTIVE,
+            "active": await asyncio.to_thread(self.db.active_invite_count, uid),
+            "days": invites.INVITE_DAYS,
+        })
+
+    async def invites_revoke(self, request: web.Request) -> web.Response:
+        body = await self._body(request)
+        code = body.get("code")
+        if not isinstance(code, str) or not await asyncio.to_thread(invites.revoke, code, request["user_id"]):
+            return web.json_response({"error": "not_found"}, status=404)
+        return web.json_response({"ok": True})
 
     async def songs(self, request: web.Request) -> web.Response:
         """Biblioteca, pe pagini: ?limit=&offset= (și ?q= pentru căutare, ?filter=favorites)."""
@@ -641,6 +683,9 @@ class MusicWebApp:
         app.router.add_get("/api/events", self.events)
         app.router.add_post("/api/lang", self.lang)
         app.router.add_post("/api/theme", self.theme)
+        app.router.add_get("/api/invites", self.invites_list)
+        app.router.add_post("/api/invites", self.invites_create)
+        app.router.add_post("/api/invites/revoke", self.invites_revoke)
         app.router.add_get("/api/songs", self.songs)
         app.router.add_get("/api/search_online", self.search_online)
         app.router.add_post("/api/fetch", self.fetch)

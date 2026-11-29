@@ -542,6 +542,51 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "🙋 New access request:\n<b>{name}</b> {username}\nID: <code>{id}</code>",
         "ru": "🙋 Новый запрос на доступ:\n<b>{name}</b> {username}\nID: <code>{id}</code>",
     },
+    "access_invited_by": {"ro": "👥 Invitat de: {inviter}", "en": "👥 Invited by: {inviter}",
+                          "ru": "👥 Пригласил(а): {inviter}"},
+    # ------------------------------------------------------------ invitații
+    "invite_requested": {
+        "ro": "🙌 {inviter} te-a invitat! Am trimis cererea adminului — îți scriu aici când o aprobă.\n"
+              "ID-ul tău: <code>{id}</code>",
+        "en": "🙌 {inviter} invited you! I sent the request to the admin — I'll write here once it's approved.\n"
+              "Your ID: <code>{id}</code>",
+        "ru": "🙌 {inviter} пригласил(а) тебя! Я отправил запрос админу — напишу сюда, когда его одобрят.\n"
+              "Твой ID: <code>{id}</code>",
+    },
+    "invite_invalid": {
+        "ro": "⚠️ Linkul de invitație nu mai e valabil (expirat, deja folosit sau anulat).",
+        "en": "⚠️ This invite link is no longer valid (expired, already used or cancelled).",
+        "ru": "⚠️ Ссылка-приглашение больше не действует (истекла, уже использована или отменена).",
+    },
+    "invite_used": {
+        "ro": "👋 {name} a folosit invitația ta. Adminul trebuie să confirme accesul.",
+        "en": "👋 {name} used your invite. The admin still has to confirm the access.",
+        "ru": "👋 {name} воспользовался(-ась) твоим приглашением. Админ должен подтвердить доступ.",
+    },
+    "invite_approved": {
+        "ro": "🎉 {name}, invitat de tine, a primit acces la bot.",
+        "en": "🎉 {name}, whom you invited, now has access to the bot.",
+        "ru": "🎉 {name}, которого(-ую) ты пригласил(а), получил(а) доступ к боту.",
+    },
+    "invite_link": {
+        "ro": "👥 <b>Linkul tău de invitație</b> (o singură folosință, valabil {days} zile):\n{link}\n\n"
+              "Prietenul tău va avea acces după confirmarea adminului.",
+        "en": "👥 <b>Your invite link</b> (single use, valid for {days} days):\n{link}\n\n"
+              "Your friend gets access once the admin confirms.",
+        "ru": "👥 <b>Твоя ссылка-приглашение</b> (одноразовая, действует {days} дн.):\n{link}\n\n"
+              "Друг получит доступ после подтверждения админа.",
+    },
+    "invite_limit": {
+        "ro": "Ai deja {n} invitații active. Așteaptă să fie folosite sau anulează una din aplicație (Profil → Invită).",
+        "en": "You already have {n} active invites. Wait until they're used or cancel one in the app (Profile → Invite).",
+        "ru": "У тебя уже {n} активных приглашений. Дождись использования или отмени одно в приложении (Профиль → Пригласить).",
+    },
+    "invite_share_btn": {"ro": "📤 Trimite prietenului", "en": "📤 Send to a friend", "ru": "📤 Отправить другу"},
+    "invite_share_text": {
+        "ro": "Hai în botul meu de muzică 🎵",
+        "en": "Join my music bot 🎵",
+        "ru": "Залетай в мой музыкальный бот 🎵",
+    },
     "access_btn_ok": {"ro": "✅ Aprobă", "en": "✅ Approve", "ru": "✅ Одобрить"},
     "access_btn_no": {"ro": "❌ Refuză", "en": "❌ Reject", "ru": "❌ Отклонить"},
     "access_ok_admin": {"ro": "✅ Aprobat de {admin}.", "en": "✅ Approved by {admin}.", "ru": "✅ Одобрено ({admin})."},
@@ -599,6 +644,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "cmd_random": {"ro": "O melodie aleatorie", "en": "A random song", "ru": "Случайная песня"},
     "cmd_profile": {"ro": "Profilul tău", "en": "Your profile", "ru": "Твой профиль"},
     "cmd_language": {"ro": "Schimbă limba", "en": "Change language", "ru": "Сменить язык"},
+    "cmd_invite": {"ro": "Invită un prieten", "en": "Invite a friend", "ru": "Пригласить друга"},
     "cmd_users": {"ro": "Utilizatori și cereri (admin)", "en": "Users and requests (admin)",
                   "ru": "Пользователи и запросы (админ)"},
     "cmd_update": {"ro": "Actualizează yt-dlp și repornește (admin)", "en": "Update yt-dlp and restart (admin)",
@@ -607,12 +653,12 @@ TEXTS: dict[str, dict[str, str]] = {
 
 # Numele comenzilor afișate în meniul Telegram, pe limbi (toate funcționează în orice limbă).
 COMMAND_NAMES = {
-    "ro": ["start", "meniu", "app", "istoric", "cauta", "random", "profil", "limba"],
-    "en": ["start", "menu", "app", "history", "search", "random", "profile", "language"],
-    "ru": ["start", "menu", "app", "history", "search", "random", "profile", "language"],
+    "ro": ["start", "meniu", "app", "istoric", "cauta", "random", "profil", "limba", "invita"],
+    "en": ["start", "menu", "app", "history", "search", "random", "profile", "language", "invite"],
+    "ru": ["start", "menu", "app", "history", "search", "random", "profile", "language", "invite"],
 }
 COMMAND_KEYS = ["cmd_start", "cmd_menu", "cmd_app", "cmd_history", "cmd_search",
-                "cmd_random", "cmd_profile", "cmd_language"]
+                "cmd_random", "cmd_profile", "cmd_language", "cmd_invite"]
 
 
 MONTHS = {

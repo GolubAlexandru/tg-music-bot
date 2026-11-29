@@ -34,7 +34,7 @@ def test_legacy_db_is_upgraded_with_backup(tmp_path):
     path = tmp_path / "songs.db"
     _legacy_db(path)
     db = Database(path)
-    assert _version(path) == migrations.LATEST_VERSION == 4
+    assert _version(path) == migrations.LATEST_VERSION == 5
 
     song = db.get(1)
     for col in ("added_by", "thumbnail", "play_count", "duration", "color"):
@@ -45,7 +45,7 @@ def test_legacy_db_is_upgraded_with_backup(tmp_path):
     assert imported["sync_enabled"] == 1 and imported["is_public"] == 0
     assert db.get_playlist(2)["source_url"] is None
 
-    backup = tmp_path / "backups" / "songs-pre-v4.db"
+    backup = tmp_path / "backups" / f"songs-pre-v{migrations.LATEST_VERSION}.db"
     assert backup.exists()
     assert _version(backup) == 0                      # copia e starea de dinainte de migrare
     conn = sqlite3.connect(backup)
@@ -57,17 +57,17 @@ def test_second_open_is_noop(tmp_path):
     path = tmp_path / "songs.db"
     _legacy_db(path)
     Database(path)
-    backup = tmp_path / "backups" / "songs-pre-v4.db"
+    backup = tmp_path / "backups" / f"songs-pre-v{migrations.LATEST_VERSION}.db"
     mtime = backup.stat().st_mtime_ns
     Database(path)
     assert backup.stat().st_mtime_ns == mtime
-    assert _version(path) == 4
+    assert _version(path) == migrations.LATEST_VERSION
 
 
 def test_fresh_db_gets_no_backup(tmp_path):
     path = tmp_path / "new.db"
     Database(path)
-    assert _version(path) == 4
+    assert _version(path) == migrations.LATEST_VERSION
     assert not (tmp_path / "backups").exists()
 
 
@@ -78,7 +78,7 @@ def test_pre_migration_backup_survives_daily_rotation(tmp_path):
     Database(path)
     backups = tmp_path / "backups"
     maintenance.backup_db(path, backups, keep=0)        # rotația zilnică, cât se poate de agresivă
-    assert (backups / "songs-pre-v4.db").exists()
+    assert (backups / f"songs-pre-v{migrations.LATEST_VERSION}.db").exists()
 
 
 def test_failed_migration_rolls_back_and_raises(tmp_path, monkeypatch):

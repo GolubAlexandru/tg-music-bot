@@ -3,13 +3,15 @@
 import contextlib
 import html
 import logging
+from urllib.parse import urlencode
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import CallbackQuery, MenuButtonWebApp, Message, User, WebAppInfo
+from aiogram.types import CallbackQuery, LinkPreviewOptions, MenuButtonWebApp, Message, User, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
+import invites
 import runtime
 from formatting import format_date
 from i18n import LANGS, all_variants, t
@@ -123,6 +125,23 @@ async def cmd_start_playlist(message: Message, command: CommandObject, lang: str
 @router.message(F.text.in_(all_variants("btn_help")))
 async def cmd_start(message: Message, lang: str) -> None:
     await send_help(message.bot, message.chat.id, lang)
+
+
+@router.message(Command("invita", "invite"))
+async def cmd_invite(message: Message, bot: Bot, lang: str) -> None:
+    """Link de invitație pentru un prieten (adminul tot confirmă accesul)."""
+    try:
+        row = invites.create(message.from_user.id)
+    except invites.LimitReached:
+        await message.answer(t(lang, "invite_limit", n=invites.MAX_ACTIVE))
+        return
+    me = await bot.me()
+    url = invites.link(me.username, row["code"])
+    share = "https://t.me/share/url?" + urlencode({"url": url, "text": t(lang, "invite_share_text")})
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "invite_share_btn"), url=share)
+    await message.answer(t(lang, "invite_link", link=url, days=invites.INVITE_DAYS), reply_markup=kb.as_markup(),
+                         link_preview_options=LinkPreviewOptions(is_disabled=True))
 
 
 @router.message(Command("app"))

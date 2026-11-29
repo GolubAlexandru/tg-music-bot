@@ -251,6 +251,17 @@
   .st-artist .num { width: 22px; color: var(--hint); font-weight: 700; text-align: center; }
   .st-artist .name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #sStats .section-title { margin: 0 4px 8px; }
+  /* ---------- invitații ---------- */
+  .inv-note { color: var(--hint); font-size: 13.5px; line-height: 1.45; margin: 4px 4px 14px; }
+  .inv-send { width: 100%; margin-bottom: 8px; }
+  .inv-count { color: var(--hint); font-size: 12.5px; text-align: center; margin-bottom: 18px; }
+  .inv-row { cursor: default !important; }
+  .inv-row .meta { flex: 1; min-width: 0; }
+  .inv-row .meta b { display: block; font-size: 14px; }
+  .inv-row .meta span { color: var(--hint); font-size: 12.5px; }
+  .inv-row .ic-dot { width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); display: flex;
+    align-items: center; justify-content: center; font-size: 17px; flex: none; }
+  .inv-row button.revoke { color: var(--danger); font-weight: 650; font-size: 13.5px; padding: 6px 8px; }
   #sStats ul.rows { margin-bottom: 18px; }
 
   #sCreate { justify-content: center; align-items: center; text-align: center; padding: 24px;
@@ -619,6 +630,7 @@
   <main>
     <ul class="rows options" id="moreOptions" style="margin-bottom:22px">
       <li id="statsBtn"><span class="flag">📊</span><span class="name" data-i="st_open"></span></li>
+      <li id="invitesBtn"><span class="flag">👥</span><span class="name" data-i="inv_open"></span></li>
     </ul>
     <div class="section-title" data-i="p_theme" style="margin-left:4px"></div>
     <div class="themes" id="themeOptions"></div>
@@ -668,6 +680,22 @@
       <div class="section-title" data-i="st_top_artists"></div>
       <ul class="rows" id="stArtists"></ul>
     </div>
+  </div>
+</div>
+
+<!-- ======================= Invitații ======================= -->
+<div class="screen" id="sInvites" hidden>
+  <div class="screen-bar">
+    <button class="txt l" id="invitesClose" data-i="st_close"></button>
+    <h3 data-i="inv_title"></h3>
+    <span class="txt"></span>
+  </div>
+  <div class="screen-body">
+    <div class="inv-note" id="invNote"></div>
+    <button class="pill accent inv-send" id="invSend" data-i="inv_send"></button>
+    <div class="inv-count" id="invCount"></div>
+    <ul class="rows" id="invList"></ul>
+    <div class="empty" id="invEmpty" hidden><span data-i="inv_empty"></span></div>
   </div>
 </div>
 
@@ -938,6 +966,14 @@ const I18N = {
     server_error: "Eroare de server ({s})",
     p_added: "adăugate", p_playlists: "playlisturi", p_since: "membru din",
     p_total: "Melodii în bibliotecă", p_lang: "Limbă", p_account: "Cont",
+    inv_open: "Invită un prieten", inv_title: "Invitații", inv_send: "📤 Trimite o invitație",
+    inv_note: "Trimite un link unui prieten. Va avea acces după ce adminul confirmă. Linkul merge o singură dată, {days} zile.",
+    inv_count: "Invitații active: {n} din {max}", inv_count_admin: "Invitații active: {n}",
+    inv_active: "Activă · expiră {date}", inv_used: "Folosită de {name}", inv_expired: "Expirată", inv_revoked: "Anulată",
+    inv_acc_pending: "așteaptă adminul", inv_acc_approved: "are acces", inv_acc_rejected: "refuzat",
+    inv_revoke: "Anulează", inv_revoked_toast: "Invitația a fost anulată", inv_empty: "Nu ai trimis încă nicio invitație.",
+    inv_share_text: "Hai în botul meu de muzică 🎵",
+    invite_limit: "Ai atins limita de invitații active. Anulează una sau așteaptă să fie folosite.",
     p_theme: "Temă", theme_saved: "Tema a fost schimbată", bad_theme: "Temă necunoscută",
     th_telegram: "Telegram", th_midnight: "Miez de noapte", th_amoled: "AMOLED", th_light: "Luminos", th_ocean: "Ocean", th_forest: "Pădure", th_sunset: "Apus", th_neon: "Neon", th_rose: "Roz", th_coffee: "Cafea", th_nord: "Nord",
     st_open: "Statistici", st_title: "Statistici", st_close: "Închide", st_month: "Lună", st_year: "An",
@@ -1019,6 +1055,14 @@ const I18N = {
     server_error: "Server error ({s})",
     p_added: "added", p_playlists: "playlists", p_since: "member since",
     p_total: "Songs in library", p_lang: "Language", p_account: "Account",
+    inv_open: "Invite a friend", inv_title: "Invites", inv_send: "📤 Send an invite",
+    inv_note: "Send a link to a friend. They get access once the admin confirms. The link works once, for {days} days.",
+    inv_count: "Active invites: {n} of {max}", inv_count_admin: "Active invites: {n}",
+    inv_active: "Active · expires {date}", inv_used: "Used by {name}", inv_expired: "Expired", inv_revoked: "Cancelled",
+    inv_acc_pending: "waiting for the admin", inv_acc_approved: "has access", inv_acc_rejected: "rejected",
+    inv_revoke: "Cancel", inv_revoked_toast: "Invite cancelled", inv_empty: "You haven't sent any invites yet.",
+    inv_share_text: "Join my music bot 🎵",
+    invite_limit: "You reached the active invite limit. Cancel one or wait until they're used.",
     p_theme: "Theme", theme_saved: "Theme changed", bad_theme: "Unknown theme",
     th_telegram: "Telegram", th_midnight: "Midnight", th_amoled: "AMOLED", th_light: "Light", th_ocean: "Ocean", th_forest: "Forest", th_sunset: "Sunset", th_neon: "Neon", th_rose: "Rose", th_coffee: "Coffee", th_nord: "Nord",
     st_open: "Statistics", st_title: "Statistics", st_close: "Close", st_month: "Month", st_year: "Year",
@@ -1100,6 +1144,14 @@ const I18N = {
     server_error: "Ошибка сервера ({s})",
     p_added: "добавлено", p_playlists: "плейлистов", p_since: "с нами с",
     p_total: "Песен в библиотеке", p_lang: "Язык", p_account: "Аккаунт",
+    inv_open: "Пригласить друга", inv_title: "Приглашения", inv_send: "📤 Отправить приглашение",
+    inv_note: "Отправь ссылку другу. Доступ появится после подтверждения админа. Ссылка одноразовая, действует {days} дн.",
+    inv_count: "Активных приглашений: {n} из {max}", inv_count_admin: "Активных приглашений: {n}",
+    inv_active: "Активно · до {date}", inv_used: "Использовал(а) {name}", inv_expired: "Истекло", inv_revoked: "Отменено",
+    inv_acc_pending: "ждёт админа", inv_acc_approved: "есть доступ", inv_acc_rejected: "отклонено",
+    inv_revoke: "Отменить", inv_revoked_toast: "Приглашение отменено", inv_empty: "Ты ещё никого не приглашал(а).",
+    inv_share_text: "Залетай в мой музыкальный бот 🎵",
+    invite_limit: "Достигнут лимит активных приглашений. Отмени одно или дождись использования.",
     p_theme: "Тема", theme_saved: "Тема изменена", bad_theme: "Неизвестная тема",
     th_telegram: "Telegram", th_midnight: "Полночь", th_amoled: "AMOLED", th_light: "Светлая", th_ocean: "Океан", th_forest: "Лес", th_sunset: "Закат", th_neon: "Неон", th_rose: "Роза", th_coffee: "Кофе", th_nord: "Север",
     st_open: "Статистика", st_title: "Статистика", st_close: "Закрыть", st_month: "Месяц", st_year: "Год",
@@ -3551,6 +3603,86 @@ $("stNext").onclick = () => {
     : (stState.month === 12 ? [stState.year + 1, 1] : [stState.year, stState.month + 1]);
   loadStats(stState.period, y, m);
 };
+
+// ================================================================ invitații
+function sqlDate(text) { return new Date(String(text).replace(" ", "T") + "Z"); }
+function openInvites() {
+  haptic();
+  $("sInvites").hidden = false;
+  pushBack(() => { $("sInvites").hidden = true; });
+  loadInvites();
+}
+async function loadInvites() {
+  try {
+    renderInvites(await api("api/invites"));
+  } catch (e) { toast(e.message); }
+}
+function renderInvites(d) {
+  $("invNote").textContent = T("inv_note", { days: d.days });
+  $("invCount").textContent = d.limit == null ? T("inv_count_admin", { n: d.active }) : T("inv_count", { n: d.active, max: d.limit });
+  const ul = $("invList");
+  ul.replaceChildren();
+  $("invEmpty").hidden = d.invites.length > 0;
+  ul.hidden = !d.invites.length;
+  for (const inv of d.invites) {
+    const li = document.createElement("li");
+    li.className = "inv-row";
+    const dot = document.createElement("div");
+    dot.className = "ic-dot";
+    dot.textContent = { active: "🔗", used: "👤", expired: "⌛", revoked: "✖" }[inv.status] || "🔗";
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const b = document.createElement("b");
+    const sub = document.createElement("span");
+    if (inv.status === "used") {
+      b.textContent = T("inv_used", { name: inv.used_name || "—" });
+      sub.textContent = inv.used_access ? T("inv_acc_" + inv.used_access) : "";
+    } else if (inv.status === "active") {
+      b.textContent = T("inv_active", { date: sqlDate(inv.expires_at).toLocaleDateString(lang, { day: "numeric", month: "short" }) });
+      sub.textContent = sqlDate(inv.created_at).toLocaleDateString(lang, { day: "numeric", month: "short" });
+    } else {
+      b.textContent = T("inv_" + inv.status);
+      sub.textContent = sqlDate(inv.created_at).toLocaleDateString(lang, { day: "numeric", month: "short" });
+    }
+    meta.append(b, sub);
+    li.append(dot, meta);
+    if (inv.status === "active") {
+      const r = document.createElement("button");
+      r.className = "revoke";
+      r.textContent = T("inv_revoke");
+      r.onclick = async (e) => {
+        e.stopPropagation();
+        haptic();
+        try {
+          await api("api/invites/revoke", { code: inv.code });
+          toast(T("inv_revoked_toast"));
+          loadInvites();
+        } catch (err) { toast(err.message); }
+      };
+      li.append(r);
+    }
+    ul.append(li);
+  }
+}
+async function sendInvite() {
+  haptic("medium");
+  const btn = $("invSend");
+  btn.disabled = true;
+  try {
+    const inv = await api("api/invites", {});
+    const share = "https://t.me/share/url?url=" + encodeURIComponent(inv.link) + "&text=" + encodeURIComponent(T("inv_share_text"));
+    if (tg && tg.openTelegramLink) tg.openTelegramLink(share);
+    else window.open(share, "_blank");
+    loadInvites();
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+$("invitesBtn").onclick = openInvites;
+$("invitesClose").onclick = () => popBack();
+$("invSend").onclick = sendInvite;
 
 // ================================================================ tab-uri
 function showTab(name) {

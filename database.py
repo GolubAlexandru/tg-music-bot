@@ -417,6 +417,55 @@ class Database:
                 "SELECT * FROM users WHERE access IN ('approved', 'pending') ORDER BY access, access_at"
             ).fetchall()
 
+    # ---------------------------------------------------------- invitații
+
+    def create_invite(self, code: str, inviter_id: int, days: int) -> sqlite3.Row:
+        with self._connect() as conn:
+            conn.execute("INSERT INTO invites (code, inviter_id, expires_at) VALUES (?, ?, datetime('now', ?))",
+                         (code, inviter_id, f"+{int(days)} days"))
+            return conn.execute("SELECT * FROM invites WHERE code = ?", (code,)).fetchone()
+
+    def active_invite_count(self, inviter_id: int) -> int:
+        with self._connect() as conn:
+            return conn.execute(
+                "SELECT COUNT(*) FROM invites WHERE inviter_id = ? AND used_by IS NULL AND revoked = 0 "
+                "AND expires_at > datetime('now')", (inviter_id,)).fetchone()[0]
+
+    def get_invite(self, code: str) -> sqlite3.Row | None:
+        with self._connect() as conn:
+            return conn.execute("SELECT * FROM invites WHERE code = ?", (code,)).fetchone()
+
+    def claim_invite(self, code: str, user_id: int) -> bool:
+        """Atomic: un cod valabil poate fi folosit o singură dată, chiar dacă doi îl încearcă deodată."""
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE invites SET used_by = ?, used_at = CURRENT_TIMESTAMP WHERE code = ? AND used_by IS NULL "
+                "AND revoked = 0 AND expires_at > datetime('now')", (user_id, code))
+            return cur.rowcount == 1
+
+    def revoke_invite(self, code: str, inviter_id: int) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute("UPDATE invites SET revoked = 1 WHERE code = ? AND inviter_id = ? AND used_by IS NULL "
+                               "AND revoked = 0", (code, inviter_id))
+            return cur.rowcount == 1
+
+    def invites_of(self, inviter_id: int, limit: int = 30) -> list[sqlite3.Row]:
+        """Invitațiile cuiva, cele mai noi primele, cu numele și starea de acces a celui care a folosit linkul."""
+        with self._connect() as conn:
+            return conn.execute(
+                """
+                SELECT i.*, (i.expires_at <= datetime('now')) AS expired,
+                       u.first_name AS used_name, u.username AS used_username, u.access AS used_access
+                FROM invites i LEFT JOIN users u ON u.user_id = i.used_by
+                WHERE i.inviter_id = ? ORDER BY i.created_at DESC, i.rowid DESC LIMIT ?
+                """,
+                (inviter_id, limit),
+            ).fetchall()
+
+    def set_invited_by(self, user_id: int, inviter_id: int) -> None:
+        with self._connect() as conn:
+            conn.execute("UPDATE users SET invited_by = ? WHERE user_id = ?", (inviter_id, user_id))
+
     # ---------------------------------------------------------- tema aplicației
 
     def get_theme(self, user_id: int) -> str | None:

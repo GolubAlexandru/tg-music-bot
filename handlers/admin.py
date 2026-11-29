@@ -19,7 +19,7 @@ from access_control import Result
 from i18n import t
 import runtime
 from keyboards import lang_keyboard
-from runtime import db
+from runtime import db, user_lang
 from services import updater
 
 log = logging.getLogger("music_bot.access")
@@ -55,6 +55,18 @@ async def _tell_user(bot: Bot, user_id: int, key: str, approved: bool) -> None:
         await bot.send_message(user_id, t(lang, key), reply_markup=lang_keyboard() if approved else None)
 
 
+async def _tell_inviter(bot: Bot, user_id: int) -> None:
+    """Cel care a invitat află că prietenul lui a primit acces."""
+    row = db.get_user(user_id)
+    inviter = row["invited_by"] if row else None
+    if not inviter:
+        return
+    name = html.escape((row["first_name"] or "") or str(user_id))
+    with contextlib.suppress(TelegramAPIError):
+        await bot.send_message(inviter, t(user_lang(inviter), "invite_approved", name=name))
+    log.info("Cel care a invitat (%s) a aflat că %s a primit acces", inviter, user_id)
+
+
 def _parse_id(command: CommandObject) -> int | None:
     try:
         return int((command.args or "").strip())
@@ -87,6 +99,7 @@ async def cb_access(callback: CallbackQuery, bot: Bot, lang: str) -> None:
     await callback.answer()
     if action == "ok":
         await _tell_user(bot, user_id, "access_approved_user", approved=True)
+        await _tell_inviter(bot, user_id)
     else:
         await _tell_user(bot, user_id, "access_rejected_user", approved=False)
 
@@ -115,6 +128,7 @@ async def cmd_allow(message: Message, command: CommandObject, bot: Bot, lang: st
     if access_control.approve(user_id, message.from_user.id) is Result.OK:
         await message.answer(t(lang, "allow_ok", id=user_id))
         await _tell_user(bot, user_id, "access_approved_user", approved=True)
+        await _tell_inviter(bot, user_id)
     else:
         await message.answer(t(lang, "allow_already", id=user_id))
 
