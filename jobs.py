@@ -20,7 +20,7 @@ from services.sync import sync_playlists
 
 log = logging.getLogger("music_bot")
 
-BACKUP_DIR = config.BASE_DIR / "backups"
+BACKUP_DIR = config.DATA_DIR / "backups"
 MAINTENANCE_EVERY = 6 * 3600  # secunde; backup-ul se face oricum o singură dată pe zi
 RECAP_LATEST_DAY = 7          # dacă botul a fost oprit pe 1, rezumatul pleacă la prima pornire până pe 7
 COLOR_BACKFILL_PAUSE = 1.5    # secunde între piese, ca să nu încărcăm rețeaua la pornire

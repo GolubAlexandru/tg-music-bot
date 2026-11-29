@@ -4,6 +4,7 @@ Niciun pip / pytest real: `run` e înlocuit cu un runner fals care răspunde dup
 """
 
 import asyncio
+import os
 import json
 from types import SimpleNamespace
 
@@ -194,3 +195,90 @@ def test_update_commands_are_admin_only():
     from handlers.admin import IsAdmin
     assert asyncio.run(IsAdmin()(SimpleNamespace(from_user=SimpleNamespace(id=2)))) is False
     assert asyncio.run(IsAdmin()(SimpleNamespace(from_user=SimpleNamespace(id=1)))) is True
+
+
+# ---------------------------------------------------------------- Docker: yt-dlp pe volum (overlay)
+
+import ytdlp_overlay  # noqa: E402
+
+
+def _fake_dist(folder, version):
+    info = folder / f"yt_dlp-{version}.dist-info"
+    info.mkdir(parents=True, exist_ok=True)
+    (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: yt-dlp\nVersion: {version}\n", encoding="utf-8")
+
+
+class OverlayEnv(FakeEnv):
+    """pip --target fals: scrie metadatele versiunii noi în folderul .new."""
+
+    def __init__(self, monkeypatch, overlay, **kw):
+        super().__init__(monkeypatch, **kw)
+        self.overlay = overlay
+        monkeypatch.setenv("YTDLP_OVERLAY", str(overlay))
+
+    async def run(self, cmd, timeout, env):
+        self.calls.append((cmd, env))
+        if "pytest" in cmd:
+            return self.tests_code, self.tests_out
+        if self.pip_code == 0:
+            _fake_dist(ytdlp_overlay.staging_dir(self.overlay), self.new)
+        return self.pip_code, "pip output"
+
+
+def test_overlay_success_prepares_staging_for_next_start(rdb, monkeypatch, tmp_path):
+    overlay = tmp_path / "ytdlp"
+    env = OverlayEnv(monkeypatch, overlay)
+    result = _update(env)
+    staging = ytdlp_overlay.staging_dir(overlay)
+    assert result.status == "restart" and (result.old, result.new) == ("2026.1.1", "2026.2.2")
+    assert (staging / ytdlp_overlay.READY_MARK).exists() and not overlay.exists()   # aplicat abia la pornire
+    pip_cmd = env.calls[0][0]
+    assert pip_cmd[pip_cmd.index("--target") + 1] == str(staging)
+    tests_env = next(e for c, e in env.calls if "pytest" in c)
+    assert tests_env["PYTHONPATH"].split(os.pathsep)[0] == str(staging)        # testele rulează cu yt-dlp nou
+
+
+def test_overlay_test_failure_discards_staging(rdb, monkeypatch, tmp_path):
+    overlay = tmp_path / "ytdlp"
+    env = OverlayEnv(monkeypatch, overlay, tests_code=1, tests_out="FAILED")
+    result = _update(env)
+    assert result.status == "failed" and not ytdlp_overlay.staging_dir(overlay).exists()
+    assert env.keys()[-1] == "update_rolled_back"
+    assert not any("==" in arg for c, _ in env.calls for arg in c)            # fără pip pin în modul overlay
+
+
+def test_overlay_up_to_date_cleans_staging(rdb, monkeypatch, tmp_path):
+    overlay = tmp_path / "ytdlp"
+    env = OverlayEnv(monkeypatch, overlay, new="2026.1.1")
+    assert _update(env).status == "uptodate"
+    assert not ytdlp_overlay.staging_dir(overlay).exists()
+
+
+def test_prepare_applies_ready_update_and_keeps_backup(tmp_path):
+    overlay = tmp_path / "ytdlp"
+    _fake_dist(overlay, "2099.1.1")
+    staging = ytdlp_overlay.staging_dir(overlay)
+    _fake_dist(staging, "2099.2.2")
+    (staging / ytdlp_overlay.READY_MARK).write_text("ok")
+    assert ytdlp_overlay.prepare(overlay) == "overlay (2099.2.2)"
+    assert ytdlp_overlay.version_in(ytdlp_overlay.backup_dir(overlay)) == "2099.1.1"
+    assert not staging.exists()
+
+
+def test_prepare_drops_unfinished_staging(tmp_path):
+    overlay = tmp_path / "ytdlp"
+    _fake_dist(ytdlp_overlay.staging_dir(overlay), "2099.2.2")      # fără .ready: update întrerupt
+    ytdlp_overlay.prepare(overlay)
+    assert not ytdlp_overlay.staging_dir(overlay).exists() and not overlay.exists()
+
+
+def test_prepare_drops_overlay_older_than_image(tmp_path):
+    overlay = tmp_path / "ytdlp"
+    _fake_dist(overlay, "2000.1.1")                                  # imaginea are un yt-dlp mai nou
+    assert ytdlp_overlay.prepare(overlay).startswith("imagine")
+    assert not overlay.exists()
+
+
+def test_prepare_without_overlay_is_noop(monkeypatch):
+    monkeypatch.delenv("YTDLP_OVERLAY", raising=False)
+    assert ytdlp_overlay.prepare() == "fără overlay"

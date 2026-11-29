@@ -11,6 +11,11 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
+# Unde stau datele botului (baza, cache/, backups/, logs/, spotify_token.json, bot.lock).
+# Implicit lângă cod; în Docker e volumul /data, ca imaginea să poată fi înlocuită fără pierderi.
+DATA_DIR = Path(os.getenv("DATA_DIR", "").strip() or BASE_DIR)
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+
 
 def _fail(msg: str) -> None:
     print(f"[EROARE CONFIG] {msg}", file=sys.stderr)
@@ -39,7 +44,7 @@ if not ALLOWED_USER_IDS:
 # Implicit: primul ID din ALLOWED_USER_IDS.
 ADMIN_USER_IDS = set(_parse_ids("ADMIN_USER_IDS")) or set(_allowed[:1])
 
-DB_PATH = Path(os.getenv("DB_PATH", "") or BASE_DIR / "songs.db")
+DB_PATH = Path(os.getenv("DB_PATH", "") or DATA_DIR / "songs.db")
 
 # Opțional: calea către ffmpeg (fișierul ffmpeg.exe sau folderul lui). Implicit e căutat în PATH.
 _ffmpeg = os.getenv("FFMPEG_PATH", "").strip()

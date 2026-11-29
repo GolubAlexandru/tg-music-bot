@@ -142,7 +142,7 @@ def _spotify_api_token() -> str:
     return _spotify_token["value"]
 
 
-SPOTIFY_USER_TOKEN_FILE = config.BASE_DIR / "spotify_token.json"
+SPOTIFY_USER_TOKEN_FILE = config.DATA_DIR / "spotify_token.json"
 _spotify_user_token = {"value": None, "expires": 0.0}
 # Două importuri simultane nu au voie să reîmprospăteze deodată: Spotify poate roti refresh
 # tokenul, iar al doilea ar folosi unul deja invalidat (și l-ar suprascrie pe cel bun).

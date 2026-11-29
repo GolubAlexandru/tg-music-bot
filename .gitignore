@@ -14,3 +14,4 @@ bot.lock
 *.part
 *.dl
 .pytest_cache/
+data/

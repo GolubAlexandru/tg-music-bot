@@ -16,7 +16,7 @@ import config
 
 log = logging.getLogger("music_bot.cache")
 
-CACHE_DIR = config.BASE_DIR / "cache"
+CACHE_DIR = config.DATA_DIR / "cache"
 CACHE_MAX_BYTES = config.CACHE_MAX_MB * 1024 * 1024
 TG_DOWNLOAD_LIMIT = 20 * 1024 * 1024   # cât poate descărca botul înapoi prin get_file
 OVER_LIMIT_WARN_EVERY = 3600           # secunde între avertismentele „cache plin doar cu piese mari”

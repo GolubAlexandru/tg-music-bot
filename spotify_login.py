@@ -21,7 +21,7 @@ import config
 
 REDIRECT_URI = "http://127.0.0.1:8888/callback"
 SCOPES = "playlist-read-private playlist-read-collaborative"
-TOKEN_FILE = config.BASE_DIR / "spotify_token.json"
+TOKEN_FILE = config.DATA_DIR / "spotify_token.json"
 
 
 def main() -> None:

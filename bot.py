@@ -37,7 +37,7 @@ from webapp import MusicWebApp
 log = logging.getLogger("music_bot")
 
 ALREADY_RUNNING_EXIT = 3   # start_bot.bat nu repornește botul la codul ăsta
-LOCK_PATH = config.BASE_DIR / "bot.lock"
+LOCK_PATH = config.DATA_DIR / "bot.lock"
 
 
 async def start_webapp(bot: Bot):
@@ -121,8 +121,8 @@ async def send_restart_notice(bot: Bot) -> None:
 def setup_logging() -> None:
     """Jurnal în consolă și în logs/bot.log (util când botul pornește din Task Scheduler)."""
     fmt = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
-    (config.BASE_DIR / "logs").mkdir(exist_ok=True)
-    file_handler = RotatingFileHandler(config.BASE_DIR / "logs" / "bot.log", maxBytes=2 * 1024 * 1024,
+    (config.DATA_DIR / "logs").mkdir(exist_ok=True)
+    file_handler = RotatingFileHandler(config.DATA_DIR / "logs" / "bot.log", maxBytes=2 * 1024 * 1024,
                                        backupCount=3, encoding="utf-8")
     console = logging.StreamHandler()
     for handler in (file_handler, console):

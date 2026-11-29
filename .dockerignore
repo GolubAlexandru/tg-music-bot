@@ -1,0 +1,29 @@
+# Niciodată în imagine: secrete, date, medii locale, git.
+.git
+.gitattributes
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.*
+!.env.example
+data/
+songs.db
+songs.db-*
+cache/
+backups/
+logs/
+spotify_token.json
+spotify_token.tmp
+cookies.txt
+bot.lock
+*.part
+*.dl
+
+# Nu sunt necesare în container
+*.bat
+deploy/
+Dockerfile
+compose*.yml
+.dockerignore

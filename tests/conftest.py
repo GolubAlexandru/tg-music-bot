@@ -17,6 +17,10 @@ os.environ["BOT_TOKEN"] = "123:test-token"
 os.environ["ALLOWED_USER_IDS"] = "1,2"
 os.environ["ADMIN_USER_IDS"] = "1"
 os.environ["DB_PATH"] = str(_TMP / "unused.db")
+# În Docker, /update rulează testele în containerul botului: datele reale (/data) și modul overlay
+# al lui yt-dlp nu trebuie să ajungă în teste.
+os.environ["DATA_DIR"] = str(_TMP / "data")
+os.environ.pop("YTDLP_OVERLAY", None)
 os.environ.setdefault("LOG_LEVEL", "INFO")
 
 if str(ROOT) not in sys.path:

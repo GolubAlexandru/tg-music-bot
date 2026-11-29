@@ -1,0 +1,41 @@
+# Botul de muzică în Docker. Pornire / actualizare de cod: bash deploy/docker-update.sh
+#
+# Setările botului vin din .env (aceeași listă ca .env.example). Pentru Docker mai trebuie în .env:
+#   BOT_UID / BOT_GID — proprietarul folderului ./data pe gazdă (id -u / id -g)
+#   WEBAPP_URL gol → Mini App prin tunelul gratuit Cloudflare pornit de bot în container
+# Nu se publică niciun port: botul doar iese spre Telegram / YouTube / Cloudflare.
+name: musicbot
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  bot:
+    build: .
+    image: musicbot:local
+    init: true                      # tini: semnalele ajung la bot, procesele ffmpeg/cloudflared sunt culese
+    restart: unless-stopped         # repornește și la codul 4 (/update); nu după `docker compose stop`
+    stop_grace_period: 30s
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      YTDLP_OVERLAY: /data/ytdlp
+    user: "${BOT_UID:-1000}:${BOT_GID:-1000}"
+    volumes:
+      - ./data:/data                # songs.db, cache/, backups/, logs/, spotify_token.json, ytdlp/, tmp/
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+          pids: 512
+    logging: *logging
