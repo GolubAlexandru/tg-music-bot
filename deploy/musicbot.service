@@ -1,0 +1,21 @@
+[Unit]
+Description=Bot muzica Telegram
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@BOT_USER@
+WorkingDirectory=@BOT_DIR@
+Environment=PYTHONIOENCODING=utf-8
+Environment=PYTHONUNBUFFERED=1
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=@BOT_DIR@/.venv/bin/python bot.py
+# Codul 3 = rulează deja o copie (bot.lock): nu repornim în buclă.
+RestartPreventExitStatus=3
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

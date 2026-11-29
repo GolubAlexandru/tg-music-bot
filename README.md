@@ -210,6 +210,54 @@ De verificat: `schtasks /Run /TN "Bot muzica Telegram"` îl pornește imediat;
 .\.venv\Scripts\pip install -U "yt-dlp[default]"
 ```
 
+## Mutare pe server gratuit (Oracle Cloud + DuckDNS), cu Mini App
+
+Ca botul să meargă non-stop fără PC-ul tău: un server Oracle Cloud „Always Free” (gratuit permanent),
+un subdomeniu gratuit DuckDNS și Caddy, care face singur certificatul HTTPS. Adresa Mini App rămâne fixă.
+
+1. **Server**: cont pe [cloud.oracle.com](https://cloud.oracle.com) (cere un card doar pentru verificare).
+   *Compute → Instances → Create instance*: imagine **Ubuntu 24.04**, formă **VM.Standard.A1.Flex**
+   (ARM, 1–4 OCPU, 6–24 GB RAM, gratuit). Dacă scrie „Out of capacity”, încearcă mai târziu sau altă
+   *Availability domain*; varianta de rezervă e **VM.Standard.E2.1.Micro** (tot gratuită, mai slabă).
+   Salvează cheia SSH și notează **IP-ul public**.
+2. **Porturi**: la instanță → *Subnet → Security List → Add Ingress Rules*: sursă `0.0.0.0/0`, TCP,
+   porturile `80` și `443`. (Firewall-ul din Ubuntu îl deschide scriptul.)
+3. **Subdomeniu**: pe [duckdns.org](https://www.duckdns.org) te loghezi, alegi un nume (ex.
+   `muzica-mea` → `muzica-mea.duckdns.org`), pui IP-ul serverului și copiezi **tokenul**.
+4. **Pe PC** (în folderul botului), pregătește fișierele:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File deploy\pack_for_server.ps1
+   scp -i cheia.key "$env:USERPROFILE\Desktop\musicbot.bundle" "$env:USERPROFILE\Desktop\musicbot-secrets.zip" ubuntu@IP:~
+   ```
+5. **Pe server** (`ssh -i cheia.key ubuntu@IP`):
+   ```bash
+   sudo apt-get install -y git unzip
+   git clone ~/musicbot.bundle ~/tg-music-bot
+   unzip ~/musicbot-secrets.zip -d ~/tg-music-bot && rm ~/musicbot-secrets.zip
+   cd ~/tg-music-bot
+   DOMAIN=muzica-mea.duckdns.org DUCKDNS_TOKEN=tokenul-tau bash deploy/install.sh
+   ```
+   Scriptul instalează ffmpeg, Python, deno și Caddy, pune `WEBAPP_URL=https://<domeniu>` în `.env`,
+   rulează testele și pornește botul ca serviciu `musicbot` (pornește singur la boot și se repornește
+   la erori). Fără `DOMAIN`, Mini App folosește tunelul Cloudflare gratuit, cu link nou la fiecare pornire.
+6. **Oprește botul de pe PC** (închide fereastra `start_bot.bat` și scoate-l din Task Scheduler).
+   Două copii pe calculatoare diferite își fură mesajele.
+
+**YouTube pe server**: YouTube blochează uneori IP-urile de server („Sign in to confirm you're not a
+bot”). Exportă `cookies.txt` din browser (de pe un cont YouTube secundar, cu o extensie de tip
+„Get cookies.txt LOCALLY”), pune-l în folderul botului și setează `COOKIES_FILE=cookies.txt` în `.env`.
+
+**Pe server, zilnic:**
+
+| Ce | Comandă |
+|---|---|
+| Jurnal live | `journalctl -u musicbot -f` sau `tail -f logs/bot.log` |
+| Repornire / oprire | `sudo systemctl restart musicbot` / `sudo systemctl stop musicbot` |
+| Doar yt-dlp la zi | `bash deploy/update.sh --no-code` |
+| Cod nou de pe PC | pe PC: `deploy\pack_for_server.ps1 -CodeOnly`, `scp` bundle-ul pe server, apoi `bash deploy/update.sh ~/musicbot.bundle` |
+
+`update.sh` rulează testele înainte de repornire; dacă pică, botul rămâne pe versiunea veche.
+
 ## Structura codului
 
 | Fișier / folder | Ce face |
@@ -224,3 +272,4 @@ De verificat: `schtasks /Run /TN "Bot muzica Telegram"` îl pornește imediat;
 | `webapp.py`, `webapp/` | Serverul și pagina aplicației din Telegram (Mini App) |
 | `url_guard.py`, `instance_lock.py`, `audio_cache.py` | Refuzul linkurilor locale, o singură copie, cache-ul de MP3 |
 | `tests/` | Testele (`python -m pytest`) |
+| `deploy/` | Mutarea pe server Linux: `install.sh`, `update.sh`, serviciul systemd, `pack_for_server.ps1` |
