@@ -203,6 +203,31 @@
   .screen-bar .txt.l { color: var(--hint); font-weight: 500; text-align: left; }
   .screen-body { flex: 1; overflow-y: auto; padding: 0 12px 24px; }
 
+  /* ---------- statistici ---------- */
+  .seg { display: flex; background: var(--card); border-radius: 12px; padding: 3px; margin: 4px 0 12px; }
+  .seg button { flex: 1; padding: 8px 0; border-radius: 10px; color: var(--hint); font-weight: 650; }
+  .seg button.on { background: var(--accent); color: var(--accent-text); }
+  .st-nav { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; }
+  .st-nav b { font-size: 18px; text-transform: capitalize; }
+  .st-nav button { width: 40px; height: 40px; border-radius: 12px; background: var(--card); color: var(--text); font-size: 22px; }
+  .st-nav button:disabled { opacity: .3; }
+  .st-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .st-tiles .stat b { font-size: 24px; }
+  .st-hint { color: var(--hint); font-size: 12px; margin: 8px 4px 18px; }
+  .st-chart { display: flex; align-items: flex-end; gap: 2px; height: 120px; background: var(--card);
+    border-radius: var(--r); padding: 12px 10px 22px; position: relative; margin-bottom: 18px; }
+  .st-chart .bar { flex: 1; min-width: 0; background: var(--accent); border-radius: 3px 3px 0 0; position: relative;
+    min-height: 2px; opacity: .9; }
+  .st-chart .bar.zero { background: var(--soft); }
+  .st-chart .bar i { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-style: normal;
+    font-size: 10px; color: var(--hint); white-space: nowrap; }
+  .st-count { color: var(--hint); font-size: 13px; font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .st-artist { cursor: default !important; }
+  .st-artist .num { width: 22px; color: var(--hint); font-weight: 700; text-align: center; }
+  .st-artist .name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #sStats .section-title { margin: 0 4px 8px; }
+  #sStats ul.rows { margin-bottom: 18px; }
+
   #sCreate { justify-content: center; align-items: center; text-align: center; padding: 24px;
     background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--accent) 38%, var(--bg)) 0%, var(--bg) 70%); }
   #sCreate h2 { margin: 0 0 34px; font-size: 22px; font-weight: 800; }
@@ -567,6 +592,9 @@
     <div class="stat"><b id="sSince">–</b><span data-i="p_since"></span></div>
   </div>
   <main>
+    <ul class="rows options" id="moreOptions" style="margin-bottom:22px">
+      <li id="statsBtn"><span class="flag">📊</span><span class="name" data-i="st_open"></span></li>
+    </ul>
     <div class="section-title" data-i="p_lang" style="margin-left:4px"></div>
     <ul class="rows options" id="langOptions"></ul>
     <div class="section-title" data-i="p_account" style="margin:22px 4px 8px"></div>
@@ -578,6 +606,42 @@
       <li id="homeBtn"><span class="flag" data-ic="home"></span><span class="name" id="homeLbl" data-i="home_screen"></span></li>
     </ul>
   </main>
+</div>
+
+<!-- ======================= Statistici ======================= -->
+<div class="screen" id="sStats" hidden>
+  <div class="screen-bar">
+    <button class="txt l" id="statsClose" data-i="st_close"></button>
+    <h3 data-i="st_title"></h3>
+    <span class="txt"></span>
+  </div>
+  <div class="screen-body">
+    <div class="seg" id="stSeg">
+      <button data-p="month" class="on" data-i="st_month"></button>
+      <button data-p="year" data-i="st_year"></button>
+    </div>
+    <div class="st-nav">
+      <button id="stPrev" aria-label="prev">‹</button>
+      <b id="stLabel">…</b>
+      <button id="stNext" aria-label="next">›</button>
+    </div>
+    <div class="st-tiles">
+      <div class="stat"><b id="stPlays">–</b><span data-i="st_plays"></span></div>
+      <div class="stat"><b id="stMinutes">–</b><span data-i="st_minutes"></span></div>
+      <div class="stat"><b id="stSongsN">–</b><span data-i="st_songs"></span></div>
+      <div class="stat"><b id="stArtistsN">–</b><span data-i="st_artists"></span></div>
+    </div>
+    <div class="st-hint" data-i="st_hint"></div>
+    <div class="empty" id="stEmpty" hidden><span data-i="st_empty"></span></div>
+    <div id="stDetails">
+      <div class="section-title" data-i="st_activity"></div>
+      <div class="st-chart" id="stChart"></div>
+      <div class="section-title" data-i="st_top_songs"></div>
+      <ul class="rows" id="stSongs"></ul>
+      <div class="section-title" data-i="st_top_artists"></div>
+      <ul class="rows" id="stArtists"></ul>
+    </div>
+  </div>
 </div>
 
 <!-- ======================= Creare playlist ======================= -->
@@ -847,6 +911,11 @@ const I18N = {
     server_error: "Eroare de server ({s})",
     p_added: "adăugate", p_playlists: "playlisturi", p_since: "membru din",
     p_total: "Melodii în bibliotecă", p_lang: "Limbă", p_account: "Cont",
+    st_open: "Statistici", st_title: "Statistici", st_close: "Închide", st_month: "Lună", st_year: "An",
+    st_plays: "ascultări", st_minutes: "minute", st_songs: "piese", st_artists: "artiști",
+    st_activity: "Activitate", st_top_songs: "Top piese", st_top_artists: "Top artiști",
+    st_hint: "Se numără piesele ascultate în aplicație și cele trimise în chat.",
+    st_empty: "Nimic ascultat în perioada asta.", bad_period: "Perioadă indisponibilă",
     lang_saved: "Limba a fost schimbată",
     create_pl: "Creează", create_sub: "playlist nou", name_pl: "Dă un nume playlistului",
     default_pl: "Playlistul meu #{n}", create: "Creează", cancel: "Anulează", done: "Gata",
@@ -921,6 +990,11 @@ const I18N = {
     server_error: "Server error ({s})",
     p_added: "added", p_playlists: "playlists", p_since: "member since",
     p_total: "Songs in library", p_lang: "Language", p_account: "Account",
+    st_open: "Statistics", st_title: "Statistics", st_close: "Close", st_month: "Month", st_year: "Year",
+    st_plays: "plays", st_minutes: "minutes", st_songs: "songs", st_artists: "artists",
+    st_activity: "Activity", st_top_songs: "Top songs", st_top_artists: "Top artists",
+    st_hint: "Counts songs played in the app and songs sent in the chat.",
+    st_empty: "Nothing played in this period.", bad_period: "Period not available",
     lang_saved: "Language changed",
     create_pl: "Create", create_sub: "new playlist", name_pl: "Give your playlist a name",
     default_pl: "My playlist #{n}", create: "Create", cancel: "Cancel", done: "Done",
@@ -995,6 +1069,11 @@ const I18N = {
     server_error: "Ошибка сервера ({s})",
     p_added: "добавлено", p_playlists: "плейлистов", p_since: "с нами с",
     p_total: "Песен в библиотеке", p_lang: "Язык", p_account: "Аккаунт",
+    st_open: "Статистика", st_title: "Статистика", st_close: "Закрыть", st_month: "Месяц", st_year: "Год",
+    st_plays: "прослушиваний", st_minutes: "минут", st_songs: "песен", st_artists: "артистов",
+    st_activity: "Активность", st_top_songs: "Топ песен", st_top_artists: "Топ артистов",
+    st_hint: "Учитываются песни из приложения и отправленные в чат.",
+    st_empty: "За этот период ничего не слушали.", bad_period: "Период недоступен",
     lang_saved: "Язык изменён",
     create_pl: "Создать", create_sub: "новый плейлист", name_pl: "Назови свой плейлист",
     default_pl: "Мой плейлист №{n}", create: "Создать", cancel: "Отмена", done: "Готово",
@@ -3285,6 +3364,105 @@ function showLangPicker() {
   }
   $("langPick").hidden = false;
 }
+
+// ================================================================ statistici (lună / an)
+const stState = { period: "month", year: null, month: null, busy: false };
+function openStats() {
+  haptic();
+  $("sStats").hidden = false;
+  pushBack(() => { $("sStats").hidden = true; });
+  loadStats("month");
+}
+function stLabel(d) {
+  if (d.period === "year") return String(d.year);
+  return new Date(d.year, d.month - 1, 1).toLocaleDateString(lang, { month: "long", year: "numeric" });
+}
+function stNum(n) { return Number(n || 0).toLocaleString(lang); }
+async function loadStats(period, year, month) {
+  if (stState.busy) return;
+  stState.busy = true;
+  const q = new URLSearchParams({ period });
+  if (year) q.set("year", year);
+  if (period === "month" && month) q.set("month", month);
+  try {
+    const d = await api("api/stats?" + q.toString());
+    Object.assign(stState, { period: d.period, year: d.year, month: d.month });
+    renderStats(d);
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    stState.busy = false;
+  }
+}
+function renderStats(d) {
+  for (const b of $("stSeg").children) b.classList.toggle("on", b.dataset.p === d.period);
+  $("stLabel").textContent = stLabel(d);
+  $("stPrev").disabled = !d.has_prev;
+  $("stNext").disabled = !d.has_next;
+  const s = d.summary;
+  $("stPlays").textContent = stNum(s.plays);
+  $("stMinutes").textContent = stNum(s.minutes);
+  $("stSongsN").textContent = stNum(s.songs);
+  $("stArtistsN").textContent = stNum(s.artists);
+  const empty = !s.plays;
+  $("stEmpty").hidden = !empty;
+  $("stDetails").hidden = empty;
+  if (empty) return;
+
+  // grafic: zilele lunii sau lunile anului
+  const chart = $("stChart");
+  chart.replaceChildren();
+  const max = Math.max(1, ...d.activity.map((a) => a.plays));
+  d.activity.forEach((a, i) => {
+    const bar = document.createElement("div");
+    bar.className = "bar" + (a.plays ? "" : " zero");
+    bar.style.height = (a.plays ? Math.max(6, (a.plays / max) * 100) : 2) + "%";
+    bar.title = `${a.key}: ${a.plays}`;
+    let label = "";
+    if (d.period === "year") {
+      label = new Date(d.year, i, 1).toLocaleDateString(lang, { month: "narrow" });
+    } else if (i === 0 || (i + 1) % 5 === 0) {
+      label = String(i + 1);
+    }
+    if (label) { const t = document.createElement("i"); t.textContent = label; bar.append(t); }
+    chart.append(bar);
+  });
+
+  const songsUl = $("stSongs");
+  songsUl.replaceChildren();
+  for (const song of d.top_songs) {
+    const n = document.createElement("span");
+    n.className = "st-count";
+    n.textContent = stNum(song.period_plays) + "×";
+    songsUl.append(songRow(song, { right: n, list: d.top_songs, listName: T("st_top_songs") }));
+  }
+  const artistsUl = $("stArtists");
+  artistsUl.replaceChildren();
+  d.top_artists.forEach((a, i) => {
+    const li = document.createElement("li");
+    li.className = "st-artist";
+    const num = document.createElement("span"); num.className = "num"; num.textContent = i + 1;
+    const name = document.createElement("span"); name.className = "name"; name.textContent = a.artist;
+    const c = document.createElement("span"); c.className = "st-count"; c.textContent = stNum(a.plays) + "×";
+    li.append(num, name, c);
+    artistsUl.append(li);
+  });
+}
+$("statsBtn").onclick = openStats;
+$("statsClose").onclick = () => popBack();
+for (const b of $("stSeg").children) b.onclick = () => { haptic(); if (b.dataset.p !== stState.period) loadStats(b.dataset.p); };
+$("stPrev").onclick = () => {
+  haptic();
+  const [y, m] = stState.period === "year" ? [stState.year - 1, null]
+    : (stState.month === 1 ? [stState.year - 1, 12] : [stState.year, stState.month - 1]);
+  loadStats(stState.period, y, m);
+};
+$("stNext").onclick = () => {
+  haptic();
+  const [y, m] = stState.period === "year" ? [stState.year + 1, null]
+    : (stState.month === 12 ? [stState.year + 1, 1] : [stState.year, stState.month + 1]);
+  loadStats(stState.period, y, m);
+};
 
 // ================================================================ tab-uri
 function showTab(name) {

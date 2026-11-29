@@ -26,6 +26,7 @@ import config
 import events
 import importer
 import lyrics
+import stats as stats_mod
 from database import Database, source_url
 from i18n import DEFAULT_LANG, LANGS, t
 
@@ -314,6 +315,35 @@ class MusicWebApp:
         rows = await asyncio.to_thread(self.db.top_played, limit)
         return web.json_response({"songs": self._songs(rows, request["user_id"])})
 
+    async def stats(self, request: web.Request) -> web.Response:
+        """Statistica utilizatorului pe o lună sau un an (ora locală), cu navigare ‹ ›."""
+        uid = request["user_id"]
+        first = await asyncio.to_thread(self.db.first_play_at, uid)
+        first_day = stats_mod.to_local(first).date() if first else stats_mod.today()
+        q = request.query
+        try:
+            p = stats_mod.resolve(q.get("period"), q.get("year"), q.get("month"), first_day)
+        except stats_mod.BadPeriod as exc:
+            log.warning("/api/stats respins pentru %s: %s", uid, exc)
+            return web.json_response({"error": "bad_period"}, status=400)
+        start, end = stats_mod.utc_bounds(p["period"], p["year"], p["month"])
+        summary = await asyncio.to_thread(self.db.period_summary, uid, start, end)
+        songs = await asyncio.to_thread(self.db.period_top_songs, uid, start, end, 5)
+        artists = await asyncio.to_thread(self.db.period_top_artists, uid, start, end, 5)
+        times = await asyncio.to_thread(self.db.period_play_times, uid, start, end)
+        top = []
+        for row, song in zip(songs, self._songs(songs, uid)):
+            song["period_plays"] = row["n"]
+            top.append(song)
+        log.debug("/api/stats %s %s-%s: %s ascultări", uid, p["year"], p["month"], summary["plays"])
+        return web.json_response({
+            **p,
+            "summary": summary,
+            "top_songs": top,
+            "top_artists": [{"artist": r["artist"], "plays": r["n"]} for r in artists],
+            "activity": stats_mod.bucket(p["period"], times, p["year"], p["month"]),
+        })
+
     async def like(self, request: web.Request) -> web.Response:
         body = await self._body(request)
         row = self.db.get(body["id"]) if isinstance(body.get("id"), int) else None
@@ -600,6 +630,7 @@ class MusicWebApp:
         app.router.add_post("/api/radio", self.radio)
         app.router.add_get("/api/random", self.random)
         app.router.add_get("/api/top", self.top)
+        app.router.add_get("/api/stats", self.stats)
         app.router.add_post("/api/songs/batch", self.songs_batch)
         app.router.add_post("/api/like", self.like)
         app.router.add_post("/api/played", self.played)

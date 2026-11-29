@@ -425,6 +425,17 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "📊 <b>Твой месяц в музыке: {month} {year}</b>\n🎧 Прослушиваний: {plays}\n\n"
               "<b>Топ песен</b>\n{songs}\n\n<b>Топ исполнителей</b>\n{artists}",
     },
+    "recap_year": {
+        "ro": "🎉 <b>Anul tău pe muzică: {year}</b>\n🎧 {plays} ascultări · ⏱ {minutes} minute\n"
+              "🎵 {songs_n} piese · 🎤 {artists_n} artiști\n📅 Cea mai activă lună: {best_month}\n\n"
+              "<b>Top piese</b>\n{songs}\n\n<b>Top artiști</b>\n{artists}\n\nMai multe în aplicație → 📊 Statistici",
+        "en": "🎉 <b>Your year in music: {year}</b>\n🎧 {plays} plays · ⏱ {minutes} minutes\n"
+              "🎵 {songs_n} songs · 🎤 {artists_n} artists\n📅 Most active month: {best_month}\n\n"
+              "<b>Top songs</b>\n{songs}\n\n<b>Top artists</b>\n{artists}\n\nMore in the app → 📊 Statistics",
+        "ru": "🎉 <b>Твой год в музыке: {year}</b>\n🎧 Прослушиваний: {plays} · ⏱ минут: {minutes}\n"
+              "🎵 Песен: {songs_n} · 🎤 исполнителей: {artists_n}\n📅 Самый активный месяц: {best_month}\n\n"
+              "<b>Топ песен</b>\n{songs}\n\n<b>Топ исполнителей</b>\n{artists}\n\nБольше в приложении → 📊 Статистика",
+    },
     # ------------------------------------------------------------ sincronizare playlisturi importate
     "sync_added": {
         "ro": "🔄 „{name}”: am adăugat {n} piese noi din sursă.",

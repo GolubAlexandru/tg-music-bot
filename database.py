@@ -535,7 +535,7 @@ class Database:
                 """
                 SELECT s.artist, COUNT(*) AS n FROM plays p JOIN songs s ON s.id = p.song_id
                 WHERE p.user_id = ? AND p.played_at >= ? AND p.played_at < ?
-                GROUP BY s.artist ORDER BY n DESC LIMIT ?
+                GROUP BY LOWER(s.artist) ORDER BY n DESC LIMIT ?
                 """,
                 (user_id, start, end, limit),
             ).fetchall()
@@ -544,6 +544,42 @@ class Database:
         with self._connect() as conn:
             return conn.execute("SELECT COUNT(*) FROM plays WHERE user_id = ? AND played_at >= ? AND played_at < ?",
                                 (user_id, start, end)).fetchone()[0]
+
+    # Aceleași interogări, pentru orice perioadă (lună / an): `start` / `end` sunt texte UTC (stats.utc_bounds).
+    period_top_songs = month_top_songs
+    period_top_artists = month_top_artists
+
+    def period_summary(self, user_id: int, start: str, end: str) -> dict:
+        """Ascultări, minute (din durata pieselor), piese și artiști distincți într-o perioadă."""
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT COUNT(*) AS plays,
+                       COALESCE(SUM(s.duration), 0) AS seconds,
+                       SUM(CASE WHEN s.duration IS NULL OR s.duration <= 0 THEN 1 ELSE 0 END) AS unknown,
+                       COUNT(DISTINCT p.song_id) AS songs,
+                       COUNT(DISTINCT LOWER(s.artist)) AS artists
+                FROM plays p JOIN songs s ON s.id = p.song_id
+                WHERE p.user_id = ? AND p.played_at >= ? AND p.played_at < ?
+                """,
+                (user_id, start, end),
+            ).fetchone()
+        summary = {"plays": row["plays"], "minutes": round(row["seconds"] / 60), "unknown_duration_plays": row["unknown"] or 0,
+                   "songs": row["songs"], "artists": row["artists"]}
+        log.debug("period_summary %s [%s, %s): %s", user_id, start, end, summary)
+        return summary
+
+    def period_play_times(self, user_id: int, start: str, end: str) -> list[str]:
+        """Momentele (UTC) ascultărilor dintr-o perioadă — pentru graficul pe zile / luni."""
+        with self._connect() as conn:
+            return [r[0] for r in conn.execute(
+                "SELECT played_at FROM plays WHERE user_id = ? AND played_at >= ? AND played_at < ?",
+                (user_id, start, end))]
+
+    def first_play_at(self, user_id: int) -> str | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT MIN(played_at) FROM plays WHERE user_id = ?", (user_id,)).fetchone()
+        return row[0] if row else None
 
     def get_meta(self, key: str) -> str | None:
         with self._connect() as conn:

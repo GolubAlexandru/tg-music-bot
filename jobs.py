@@ -12,6 +12,7 @@ from aiogram.exceptions import TelegramAPIError
 import access_control
 import config
 import maintenance
+import stats
 from i18n import month_name, t
 from keyboards import app_keyboard, update_keyboard
 from runtime import db, user_lang
@@ -52,6 +53,10 @@ async def maintenance_loop(bot: Bot) -> None:
         except Exception:
             log.exception("Rezumatul lunar a eșuat")
         try:
+            await send_yearly_recaps(bot)
+        except Exception:
+            log.exception("Rezumatul anual a eșuat")
+        try:
             await sync_playlists(bot)
         except Exception:
             log.exception("Sincronizarea playlisturilor a eșuat")
@@ -74,8 +79,8 @@ async def send_monthly_recaps(bot: Bot, today: dt.date | None = None) -> int:
     if today.day > RECAP_LATEST_DAY or db.get_meta(key):
         return 0
     db.set_meta(key, "sent")                    # înainte de trimitere: niciodată de două ori
-    month_start, month_end = previous_month(today)
-    start, end = month_start.isoformat(), month_end.isoformat()
+    month_start, _ = previous_month(today)
+    start, end = stats.utc_bounds("month", month_start.year, month_start.month)   # luna locală, în UTC
     sent = 0
     for user in db.users_with_lang():
         uid, lang = user["user_id"], user["lang"]
@@ -96,6 +101,42 @@ async def send_monthly_recaps(bot: Bot, today: dt.date | None = None) -> int:
             sent += 1
         await asyncio.sleep(0.5)
     log.info("Rezumat lunar %s: %s mesaje", month_start.strftime("%Y-%m"), sent)
+    return sent
+
+
+async def send_yearly_recaps(bot: Bot, today: dt.date | None = None) -> int:
+    """Între 1 și 7 ianuarie: rezumatul anului trecut (o singură dată pe an, meta `recap-year:<an>`)."""
+    today = today or dt.date.today()
+    year = today.year - 1
+    key = f"recap-year:{year}"
+    if today.month != 1 or today.day > RECAP_LATEST_DAY or db.get_meta(key):
+        return 0
+    db.set_meta(key, "sent")                    # înainte de trimitere: niciodată de două ori
+    start, end = stats.utc_bounds("year", year)
+    sent = 0
+    for user in db.users_with_lang():
+        uid, lang = user["user_id"], user["lang"]
+        if not access_control.is_allowed(uid):
+            continue
+        summary = db.period_summary(uid, start, end)
+        if not summary["plays"]:
+            log.debug("Rezumat anual %s: %s n-a ascultat nimic", year, uid)
+            continue
+        songs = db.period_top_songs(uid, start, end, 5)
+        artists = db.period_top_artists(uid, start, end, 5)
+        months = stats.bucket("year", db.period_play_times(uid, start, end), year, None)
+        best = max(months, key=lambda m: m["plays"])
+        song_lines = "\n".join(f"{i}. {html.escape(r['artist'])} – {html.escape(r['title'])} · {r['n']}×"
+                               for i, r in enumerate(songs, 1))
+        artist_lines = "\n".join(f"{i}. {html.escape(r['artist'])} · {r['n']}×" for i, r in enumerate(artists, 1))
+        text = t(lang, "recap_year", year=year, plays=summary["plays"], minutes=summary["minutes"],
+                 songs_n=summary["songs"], artists_n=summary["artists"],
+                 best_month=month_name(lang, int(best["key"][5:7])), songs=song_lines, artists=artist_lines)
+        with contextlib.suppress(TelegramAPIError):
+            await bot.send_message(uid, text, reply_markup=app_keyboard(lang))
+            sent += 1
+        await asyncio.sleep(0.5)
+    log.info("Rezumat anual %s: %s mesaje", year, sent)
     return sent
 
 
