@@ -290,6 +290,47 @@ bot”). Exportă `cookies.txt` din browser (de pe un cont YouTube secundar, cu 
 recopiază serviciul systemd dacă `deploy/musicbot.service` s-a schimbat. Pentru yt-dlp e mai simplu
 `/update` din Telegram.
 
+## Docker (varianta folosită pe laptopul-server)
+
+Botul rulează într-un singur container (`compose.yml`): Python 3.14, ffmpeg, deno și cloudflared sunt în
+imagine, iar toate datele stau în **`./data`** (montat ca `/data`): `songs.db`, `cache/`, `backups/`, `logs/`,
+`spotify_token.json`, plus `ytdlp/` (yt-dlp actualizat de `/update`) și `tmp/` (descărcări în curs).
+Imaginea poate fi ștearsă și reconstruită oricând fără pierderi.
+
+- **Securitate**: sistemul de fișiere al containerului e read-only, rulează ca utilizator obișnuit
+  (`BOT_UID`/`BOT_GID` din `.env` = proprietarul lui `./data`), fără privilegii (`cap_drop: ALL`,
+  `no-new-privileges`), cu limite de 2 CPU / 2 GB RAM, **fără niciun port publicat** (Mini App iese prin tunelul
+  Cloudflare pornit de bot în container). Jurnalul Docker e rotit (5 × 20 MB).
+- **Pornire / repornire**: `restart: unless-stopped` — pornește la boot (cu Docker) și după `/update`
+  (codul 4); nu repornește după `docker compose stop`.
+- **Ora** containerului e `Europe/Chisinau` (sau `TZ` din `.env`), pentru backup-ul zilnic și rezumatul lunar.
+
+**/update în Docker** (yt-dlp nou fără imagine nouă):
+1. instalează yt-dlp nou cu `pip --target` în `data/ytdlp.new` (pe volum, nu în imagine);
+2. rulează testele cu el pus primul în `PYTHONPATH`; dacă pică, șterge `ytdlp.new` — botul nu se schimbă;
+3. dacă trec, marchează `ytdlp.new` ca gata și repornește containerul;
+4. la pornire, `docker/entrypoint.sh` (`python -m ytdlp_overlay`) mută `ytdlp.new` → `ytdlp` (vechiul rămâne în
+   `ytdlp.old`). `data/ytdlp` e primul în `PYTHONPATH`, deci are prioritate față de yt-dlp din imagine și
+   rămâne și după recrearea containerului. Când o imagine nouă aduce un yt-dlp mai nou, `data/ytdlp` e șters.
+
+**Comenzi** (pe server, în folderul botului):
+
+| Ce | Comandă |
+|---|---|
+| Stare | `docker compose ps` |
+| Jurnal | `tail -f data/logs/bot.log` sau `docker compose logs -f bot` |
+| Repornire / oprire | `docker compose restart bot` / `docker compose stop bot` |
+| Cod nou de pe PC | pe PC `deploy\pack_for_server.ps1 -CodeOnly` + `scp` bundle-ul, apoi `bash deploy/docker-update.sh ~/musicbot.bundle` |
+| Doar reconstruire | `bash deploy/docker-update.sh --no-code` |
+
+`deploy/docker-update.sh` construiește imaginea nouă și rulează testele **în ea** cât timp containerul vechi
+încă merge; doar dacă trec, înlocuiește containerul.
+
+**Mutare de pe systemd pe Docker** (o singură dată): `sudo usermod -aG docker <user>`, adaugă în `.env`
+`BOT_UID`/`BOT_GID` (`id -u` / `id -g`), `sudo systemctl disable --now musicbot`, mută `songs.db*`, `cache/`,
+`backups/`, `logs/`, `spotify_token.json` în `data/`, apoi `docker compose up -d --build`.
+`COOKIES_FILE`, dacă îl folosești, trebuie să fie `/data/cookies.txt`.
+
 ## Structura codului
 
 | Fișier / folder | Ce face |
@@ -306,4 +347,5 @@ recopiază serviciul systemd dacă `deploy/musicbot.service` s-a schimbat. Pentr
 | `services/updater.py` | `/update`: yt-dlp nou, teste, revenire la eșec, repornire cu codul 4 |
 | `url_guard.py`, `instance_lock.py`, `audio_cache.py` | Refuzul linkurilor locale, o singură copie, cache-ul de MP3 |
 | `tests/` | Testele (`python -m pytest`) |
-| `deploy/` | Mutarea pe server Linux: `install.sh`, `update.sh`, serviciul systemd, `pack_for_server.ps1` |
+| `deploy/` | Mutarea pe server Linux: `install.sh`, `update.sh`, serviciul systemd, `pack_for_server.ps1`, `docker-update.sh` |
+| `Dockerfile`, `compose.yml`, `docker/`, `ytdlp_overlay.py` | Rularea în Docker; yt-dlp actualizat de `/update` pe volumul de date |
