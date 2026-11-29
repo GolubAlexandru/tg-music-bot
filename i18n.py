@@ -617,6 +617,8 @@ TEXTS: dict[str, dict[str, str]] = {
               "\n\n<b>Ждут:</b>\n{pending}\n\nЗабрать доступ: <code>/remove ID</code> · "
               "одобрить вручную: <code>/allow ID</code>",
     },
+    "users_invited_by": {"ro": "← invitat de {inviter}", "en": "← invited by {inviter}",
+                         "ru": "← пригласил(а) {inviter}"},
     "admin_usage_id": {
         "ro": "Scrie și ID-ul, de ex. <code>/{cmd} 123456789</code>",
         "en": "Add the ID, e.g. <code>/{cmd} 123456789</code>",

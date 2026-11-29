@@ -43,6 +43,15 @@ def _user_label(user_id: int) -> str:
     return f"<code>{user_id}</code> {html.escape(name)}{html.escape(username)}".rstrip()
 
 
+def _pending_label(row, lang: str) -> str:
+    """Cerere în așteptare, cu cine a invitat-o (dacă a venit printr-o invitație)."""
+    label = _user_label(row["user_id"])
+    if row["invited_by"]:
+        log.debug("[FIX] /users: %s invitat de %s", row["user_id"], row["invited_by"])
+        label += " " + t(lang, "users_invited_by", inviter=_user_label(row["invited_by"]))
+    return label
+
+
 def _lines(ids_or_rows, fmt) -> str:
     lines = [fmt(x) for x in ids_or_rows]
     return "\n".join(lines) if lines else "—"
@@ -115,7 +124,7 @@ async def cmd_users(message: Message, lang: str) -> None:
         lang, "users_list",
         env=_lines(sorted(config.ALLOWED_USER_IDS | config.ADMIN_USER_IDS), _user_label),
         approved=_lines(approved, lambda r: _user_label(r["user_id"])),
-        pending=_lines(pending, lambda r: _user_label(r["user_id"])),
+        pending=_lines(pending, lambda r: _pending_label(r, lang)),
     ))
 
 

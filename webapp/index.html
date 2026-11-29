@@ -23,6 +23,12 @@
     --ease: cubic-bezier(.2, .8, .2, 1);
   }
   /* ---------- teme (themes.py) — și pe html, și pe previzualizările din selector ---------- */
+  /* „telegram” = culorile clientului (ca :root); folosit de cartonașul de previzualizare, ca să nu ia
+     culorile temei curente */
+  [data-theme="telegram"] { --bg: var(--tg-theme-secondary-bg-color, #0f1218);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #1a1f29)); --text: var(--tg-theme-text-color, #f4f6fa);
+    --hint: var(--tg-theme-hint-color, #8a94a6); --accent: var(--tg-theme-button-color, #6c8cff);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff); --danger: var(--tg-theme-destructive-text-color, #ff5a5f); }
   [data-theme="midnight"] { --bg: #0b1020; --card: #151c33; --text: #e8ecff; --hint: #8f9bc4; --accent: #7c9cff; --accent-text: #0b1020; --danger: #ff6b7a; }
   [data-theme="amoled"] { --bg: #000000; --card: #0d0d0d; --text: #f2f2f2; --hint: #8c8c8c; --accent: #1db954; --accent-text: #000000; --danger: #ff5a5f; }
   [data-theme="light"] { --bg: #f4f5f7; --card: #ffffff; --text: #15171c; --hint: #5f6673; --accent: #2f5fe8; --accent-text: #ffffff; --danger: #d63a3f; }
@@ -3432,7 +3438,7 @@ function renderThemes() {
   for (const id of THEMES) {
     const b = document.createElement("button");
     b.className = "theme-card" + (id === theme ? " on" : "");
-    if (id !== "telegram") b.dataset.theme = id;   // previzualizare: variabilele temei doar pe cartonaș
+    b.dataset.theme = id;   // previzualizare: variabilele temei (și „telegram”) doar pe cartonaș
     b.innerHTML = `<span class="tc-row"><i></i><u></u></span><span class="tc-row"><i></i><u></u></span>`
       + `<span class="tc-name"></span><span class="tc-check">${icon("check")}</span>`;
     b.querySelector(".tc-name").textContent = T("th_" + id);

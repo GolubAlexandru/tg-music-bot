@@ -236,3 +236,18 @@ def test_api_list_shows_who_used_it(rdb, answers):
     _middleware(_start(FRIEND, f"/start inv_{code}"), FakeBot())
     item = json.loads(asyncio.run(_app(rdb).invites_list(_req(MEMBER))).body)["invites"][0]
     assert item["status"] == "used" and item["used_name"] == "Prieten" and item["used_access"] == "pending"
+
+
+def test_users_command_shows_who_invited(rdb, answers):
+    from handlers.admin import cmd_users
+    code = invites.create(MEMBER)["code"]
+    _middleware(_start(FRIEND, f"/start inv_{code}"), FakeBot())
+    sent = []
+
+    class Msg:
+        async def answer(self, text, **_):
+            sent.append(text)
+
+    asyncio.run(cmd_users(Msg(), "ro"))
+    pending_part = sent[0].split("În așteptare")[1]
+    assert str(FRIEND) in pending_part and str(MEMBER) in pending_part    # „invitat de 2”

@@ -39,7 +39,7 @@ def test_ten_themes_plus_telegram_default():
 
 def test_backend_list_matches_css_and_js():
     html = INDEX.read_text(encoding="utf-8")
-    assert set(_css_themes()) == set(themes.THEMES[1:])
+    assert set(_css_themes()) == set(themes.THEMES)          # și „telegram”, pentru previzualizare
     js_list = re.search(r"const THEMES = \[([^\]]*)\]", html).group(1)
     assert [x.strip().strip('"') for x in js_list.split(",")] == list(themes.THEMES)
 
@@ -127,3 +127,15 @@ def test_api_me_includes_theme(rdb):
     assert me(8)["theme"] == "telegram"
     rdb.set_theme(8, "light")
     assert me(8)["theme"] == "light"
+
+
+def test_telegram_preview_card_uses_telegram_colours():
+    """Cartonașul „Telegram” din selector trebuie să arate culorile Telegram, nu pe ale temei curente."""
+    html = INDEX.read_text(encoding="utf-8")
+    m = re.search(r'\[data-theme="telegram"\]\s*\{([^}]*)\}', html)
+    assert m, "lipsește previzualizarea cu culorile Telegram"
+    body = m.group(1)
+    for var, tg_var in (("--bg", "--tg-theme-secondary-bg-color"), ("--text", "--tg-theme-text-color"),
+                        ("--accent", "--tg-theme-button-color")):
+        assert re.search(rf"{var}:\s*var\({tg_var}", body), var
+    assert 'b.dataset.theme = id;' in html and 'if (id !== "telegram") b.dataset.theme' not in html
