@@ -42,6 +42,7 @@ Testele nu ating `songs.db`, `cache/`, Telegram sau rețeaua (folosesc o bază t
 - `/istoric` – ultimele 20 de melodii, ca butoane
 - `/cauta <text>` – caută în melodiile salvate (fără diacritice, ordinea cuvintelor nu contează)
 - `/random` – o melodie aleatorie
+- `/invite` (sau `/invita`) – link de invitație pentru un prieten (vezi „Invitații”)
 
 Doar pentru admini (`ADMIN_USER_IDS`; ceilalți nu le văd în meniu și nici nu le pot folosi):
 
@@ -61,8 +62,10 @@ oferă butoane „Descarcă” pentru primele 3 potriviri de pe YouTube (plus pi
 **Radio** (în aplicație, meniul ⋯ al unei piese): pune în coadă ~20 de piese asemănătoare din mixul
 YouTube Music — întâi cele pe care le ai deja, apoi cele noi, care se descarcă abia când le vine rândul.
 
-**Rezumat lunar:** pe 1 ale lunii, fiecare utilizator primește top 5 piese și top 3 artiști din luna
-trecută (dacă botul a fost oprit pe 1, rezumatul pleacă la prima pornire până pe 7).
+**Rezumat lunar și anual:** pe 1 ale lunii, fiecare utilizator primește top 5 piese și top 3 artiști din
+luna trecută (dacă botul a fost oprit pe 1, rezumatul pleacă la prima pornire până pe 7). Între 1 și 7
+ianuarie vine și **rezumatul anului**: ascultări, minute, piese și artiști diferiți, luna cea mai activă,
+top 5 piese și top 5 artiști. Fiecare rezumat pleacă o singură dată.
 
 **Sincronizarea playlisturilor importate:** o dată pe zi, playlisturile importate din Spotify, Apple
 Music, Yandex, Deezer sau YouTube sunt recitite din sursă; piesele noi se adaugă la final și primești
@@ -84,6 +87,21 @@ inline, în aplicație (Mini App) și la rezumatul lunar / sincronizare.
 - ID-urile din `ALLOWED_USER_IDS` și `ADMIN_USER_IDS` (`.env`) au acces **mereu** și nu pot fi scoase din Telegram — așa nu
   îți poți pierde niciodată accesul. Aprobații din Telegram sunt ținuți în bază (tabelul `users`).
 
+## Invitații
+
+Oricine are acces poate invita un prieten: `/invite` în chat sau, în aplicație, **Profil → 👥 Invită un
+prieten** (se deschide fereastra de trimitere din Telegram). Linkul e `t.me/<bot>?start=inv_<cod>`.
+
+- **Invitația nu dă acces singură.** Prietenul care deschide linkul primește „X te-a invitat; adminul
+  confirmă”, iar adminii primesc cererea obișnuită cu ✅/❌ și rândul „Invitat de X”. Cine a invitat află
+  când linkul a fost folosit și când prietenul a fost aprobat.
+- Un link merge **o singură dată** și e valabil **7 zile**; fiecare utilizator are cel mult **5 invitații
+  active** (adminii fără limită). În aplicație vezi invitațiile (active, folosite — de cine și dacă a primit
+  acces —, expirate) și le poți **anula**.
+- Cine a fost **refuzat** de admin nu poate reveni printr-o invitație (codul nici nu se consumă). Dacă cel
+  care a invitat își pierde accesul, linkurile lui nu mai merg. Un link expirat/folosit duce la cererea
+  obișnuită către admin. Cine are deja acces și deschide un link pornește botul normal.
+
 ## Mod inline
 
 În orice chat scrii `@numele_botului text` și alegi melodia din bibliotecă; se trimite direct
@@ -98,7 +116,7 @@ La pornire, botul pornește un server local (port 8080) și un tunel Cloudflare 
 (`cloudflared`, instalat cu `winget install Cloudflare.cloudflared`). În chat apare butonul
 **🎵 Muzică**, care deschide aplicația: toate melodiile, căutare, player, adăugare din link,
 trimitere în chat, ștergere. Linkul tunelului se schimbă la fiecare pornire; botul actualizează
-butonul singur. Doar ID-urile din `ALLOWED_USER_IDS` au acces.
+butonul singur. Au acces cei din `.env` și cei aprobați din Telegram (vezi „Utilizatori noi”).
 
 În aplicație: ❤️ favorite (filtrul **Favorite**), secțiunea **Cele mai ascultate** (o ascultare
 se numără după 30 de secunde sau la final, plus fiecare trimitere în chat) și **Versuri** în player,
@@ -111,6 +129,18 @@ bară de progres în **Playlisturi**. Dacă legătura live nu merge, aplicația 
 Gesturi: glisare stânga/dreapta pe mini-player = piesa următoare/anterioară; tragere în jos pe
 playerul mare = închidere; glisare pe o piesă din listă = „Adaugă în coadă”. Playerul ia culoarea
 copertei (calculată pe server cu ffmpeg; pentru piesele vechi, în fundal la pornire).
+
+**Statistici** (Profil → 📊 Statistici): comutator **Lună / An** și săgeți ‹ › pentru perioadele
+anterioare (până la prima ascultare). Arată ascultările, minutele (din durata pieselor; piesele fără
+durată cunoscută se numără ca ascultare, fără minute), piesele și artiștii diferiți, un grafic pe zile
+(lună) sau pe luni (an), top 5 piese (atinge una ca s-o pornești) și top 5 artiști. Se numără piesele
+ascultate în aplicație **și** cele trimise în chat. Zilele și lunile sunt în ora locală a serverului
+(`TZ`, în Docker `Europe/Chisinau`).
+
+**Teme** (Profil → Temă): 11 aspecte — **Telegram** (implicit: culorile aplicației Telegram), Miez de
+noapte, AMOLED, Luminos, Ocean, Pădure, Apus, Neon, Roz, Cafea, Nord. Tema se alege per utilizator, se
+schimbă pe loc și se ține în bază (aceeași pe orice telefon). Și bara de sus a Telegram ia culoarea temei.
+Culorile au contrast verificat de teste (text ≥ 4.5:1).
 
 **Distribuire playlist** (butonul ⤴ din playlist): linkul e `t.me/<bot>?start=pl_<id>` — botul
 răspunde cu un buton care deschide aplicația direct pe playlist. Cine primește linkul trebuie să fie
@@ -344,6 +374,7 @@ Imaginea poate fi ștearsă și reconstruită oricând fără pierderi.
 | `downloader.py`, `importer.py` | yt-dlp + ffmpeg; citirea playlisturilor din Spotify / Apple / Yandex / Deezer |
 | `webapp.py`, `webapp/` | Serverul și pagina aplicației din Telegram (Mini App) |
 | `access_control.py`, `handlers/admin.py` | Cine are acces (`.env` + aprobați din Telegram), comenzile de admin |
+| `stats.py`, `themes.py`, `invites.py` | Statistici pe lună/an (ora locală ↔ UTC), lista temelor, invitațiile |
 | `services/updater.py` | `/update`: yt-dlp nou, teste, revenire la eșec, repornire cu codul 4 |
 | `url_guard.py`, `instance_lock.py`, `audio_cache.py` | Refuzul linkurilor locale, o singură copie, cache-ul de MP3 |
 | `tests/` | Testele (`python -m pytest`) |
