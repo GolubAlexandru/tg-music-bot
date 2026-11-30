@@ -140,6 +140,38 @@ cea veche. Piesele din Radio încă nedescărcate se descarcă la rândul lor. P
 
 **Confirmare la închidere:** cât timp cântă muzica în aplicație, Telegram întreabă înainte s-o închidă.
 
+### Player în Safari (cântă în fundal, ca Spotify)
+
+Pe iPhone, Telegram oprește orice Mini App când ieși din el — nu se poate ocoli din aplicație. În
+browser însă muzica merge mai departe. **Profil → 🌐 Deschide în Safari / browser** face un **link personal**
+și îl deschide în browser; acolo ai aceeași bibliotecă, playlisturi, coadă, favorite, statistici și temă, iar
+muzica **cântă și cu ecranul blocat sau în alte aplicații**, trece singură la piesa următoare și are
+⏮ ⏯ ⏭ pe ecranul de blocare. Dacă linkul s-a deschis tot în Telegram: ⋯ → *Deschide în Safari*, sau
+**Copiază linkul personal** și lipește-l în Safari. În Safari: Partajează → **Adaugă pe ecranul principal**,
+și playerul se deschide ca o aplicație (manifest + iconițe).
+
+- **Securitate:** tokenul are 32 de octeți aleatori și stă în fragmentul adresei (`#t=…`), care nu ajunge la
+  server sau la tunel; în bază e salvat doar hash-ul lui (SHA-256). E valabil 30 de zile de la ultima
+  folosire, cel mult 5 dispozitive per utilizator (al 6-lea îl scoate pe cel mai vechi). Linkul e personal:
+  cine îl are ascultă în numele tău — nu-l trimite nimănui.
+- **Dispozitive conectate** (Profil): vezi unde e deschis playerul și **Deconectează** oricare; în browser
+  ai și **Ieși de pe acest dispozitiv**. Când adminul scoate accesul cuiva (`/remove`), toate linkurile lui
+  se anulează. Un link nou se poate cere doar din Telegram.
+- **În browser** sunetul nu trece prin egalizator și nu există trecere lină între piese (iOS ar opri sunetul
+  în fundal); restul merge la fel. Butonul „Ascultă în fundal” (prin chat) nu mai e necesar acolo.
+- **Fără domeniu fix** (tunelul gratuit) adresa se schimbă la fiecare repornire a botului, deci linkul vechi
+  din Safari / de pe ecranul principal nu mai merge: deschide-l din nou din Profil. Cu `WEBAPP_URL` (vezi
+  „Link fix cu domeniu propriu”) linkul rămâne același.
+
+### Pe orice telefon
+
+Aplicația ține cont de decupajul ecranului, Dynamic Island și bara de jos (în Telegram și în Safari), de
+telefoanele mici (iPhone SE), de ecranul culcat (coperta în stânga, comenzile în dreapta) și de tablete
+(o coloană centrată). Butoanele au minimum 44 px (pictogramele) / 40 px (cele cu text).
+`python tools/ui_matrix.py --shots` deschide fiecare ecran la 8 mărimi (320×568 … 768×1024, plus culcat) în
+Chrome fără fereastră și raportează ce iese din ecran sau e prea mic; o parte rulează și în `pytest`
+(sărită dacă nu e instalat Chrome, de exemplu în Docker).
+
 **Statistici** (Profil → 📊 Statistici): comutator **Lună / An** și săgeți ‹ › pentru perioadele
 anterioare (până la prima ascultare). Arată ascultările, minutele (din durata pieselor; piesele fără
 durată cunoscută se numără ca ascultare, fără minute), piesele și artiștii diferiți, un grafic pe zile
@@ -385,6 +417,8 @@ Imaginea poate fi ștearsă și reconstruită oricând fără pierderi.
 | `webapp.py`, `webapp/` | Serverul și pagina aplicației din Telegram (Mini App) |
 | `access_control.py`, `handlers/admin.py` | Cine are acces (`.env` + aprobați din Telegram), comenzile de admin |
 | `stats.py`, `themes.py`, `invites.py` | Statistici pe lună/an (ora locală ↔ UTC), lista temelor, invitațiile |
+| `web_sessions.py` | Linkul personal pentru playerul din Safari (token → doar hash în bază) |
+| `tools/ui_matrix.py` | Verificarea aplicației pe 8 mărimi de ecran (Chrome fără fereastră) |
 | `services/updater.py` | `/update`: yt-dlp nou, teste, revenire la eșec, repornire cu codul 4 |
 | `url_guard.py`, `instance_lock.py`, `audio_cache.py` | Refuzul linkurilor locale, o singură copie, cache-ul de MP3 |
 | `tests/` | Testele (`python -m pytest`) |
