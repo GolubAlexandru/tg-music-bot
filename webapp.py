@@ -29,6 +29,7 @@ import events
 import importer
 import invites
 import lyrics
+import player_sync
 from services import bg_queue
 import stats as stats_mod
 import themes
@@ -310,11 +311,15 @@ class MusicWebApp:
         })
         await resp.prepare(request)
         q = events.bus.subscribe(uid)
+        iid = request.query.get("iid")
+        iid = iid if player_sync.valid_iid(iid) else None
         # [FIX] diagnostic: mai multe conexiuni = aplicația e deschisă de mai multe ori (ex. una minimizată)
         log.info("[FIX] Aplicație conectată: user %s, %s, conexiuni deschise: %s", uid,
                  "browser" if request.get("web_session") else "Telegram", events.bus.count(uid))
         try:
             await resp.write(b"retry: 3000\n: conectat\n\n")
+            for state in player_sync.others(uid, iid):    # ce cântă în celelalte ferestre
+                await resp.write(f"event: player\ndata: {json.dumps(state)}\n\n".encode())
             while True:
                 try:
                     item = await asyncio.wait_for(q.get(), timeout=SSE_PING)
@@ -329,6 +334,8 @@ class MusicWebApp:
             pass                                      # aplicația s-a închis
         finally:
             events.bus.unsubscribe(uid, q)
+            if iid:
+                player_sync.gone(uid, iid)
             log.info("[FIX] Aplicație deconectată: user %s, conexiuni rămase: %s", uid, events.bus.count(uid))
         return resp
 
@@ -417,6 +424,22 @@ class MusicWebApp:
         code = body.get("code")
         if not isinstance(code, str) or not await asyncio.to_thread(invites.revoke, code, request["user_id"]):
             return web.json_response({"error": "not_found"}, status=404)
+        return web.json_response({"ok": True})
+
+    # ---------------------------------------------------------- sincronizarea ferestrelor (player_sync)
+
+    async def player_state(self, request: web.Request) -> web.Response:
+        body = await self._body(request)
+        if not player_sync.valid_iid(body.get("iid")):
+            return web.json_response({"error": "bad_request"}, status=400)
+        player_sync.update(request["user_id"], body["iid"], body)
+        return web.json_response({"ok": True})
+
+    async def player_cmd(self, request: web.Request) -> web.Response:
+        body = await self._body(request)
+        if not player_sync.valid_iid(body.get("to")) or body.get("cmd") not in player_sync.COMMANDS:
+            return web.json_response({"error": "bad_request"}, status=400)
+        player_sync.command(request["user_id"], body["to"], body["cmd"], body.get("pos"))
         return web.json_response({"ok": True})
 
     # ---------------------------------------------------------- player în browser
@@ -815,6 +838,8 @@ class MusicWebApp:
         app.router.add_get("/api/invites", self.invites_list)
         app.router.add_post("/api/invites", self.invites_create)
         app.router.add_post("/api/invites/revoke", self.invites_revoke)
+        app.router.add_post("/api/player", self.player_state)
+        app.router.add_post("/api/player/cmd", self.player_cmd)
         app.router.add_post("/api/web_link", self.web_link)
         app.router.add_get("/api/web_sessions", self.web_sessions_list)
         app.router.add_post("/api/web_sessions/revoke", self.web_sessions_revoke)

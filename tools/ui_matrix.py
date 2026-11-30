@@ -132,11 +132,20 @@ try {{ localStorage.setItem("theme", "telegram"); {'localStorage.setItem("webTok
 {tg}
 window.__songs = {json.dumps(_SONGS)};
 const FAKE = {json.dumps(FAKE)};
-window.fetch = async (path) => {{
+window.__calls = [];
+window.fetch = async (path, opts) => {{
+  let body = null; try {{ body = opts && opts.body ? JSON.parse(opts.body) : null; }} catch (e) {{}}
+  window.__calls.push({{ path: String(path), body }});
   const key = Object.keys(FAKE).find((k) => String(path).startsWith(k));
   return {{ ok: true, status: 200, json: async () => key ? FAKE[key] : {{}} }};
 }};
-window.EventSource = function () {{ return {{ addEventListener(){{}}, close(){{}} }}; }};
+// EventSource fals: testele pot „trimite” evenimente de pe server cu window.__sse(nume, date)
+window.__esL = {{}};
+window.EventSource = function (url) {{ window.__esUrl = url; const es = {{ readyState: 1,
+  addEventListener(n, f) {{ (window.__esL[n] = window.__esL[n] || []).push(f); }}, close() {{}} }};
+  setTimeout(() => es.onopen && es.onopen(), 0); return es; }};
+EventSource.CLOSED = 2;
+window.__sse = (n, d) => (window.__esL[n] || []).forEach((f) => f({{ data: JSON.stringify(d) }}));
 HTMLMediaElement.prototype.play = function () {{ return Promise.resolve(); }};
 setTimeout(() => {{ try {{ {action} }} catch (e) {{ document.title = "ERR " + e; }} }}, 500);
 setTimeout(() => {{ {measure} }}, 3000);

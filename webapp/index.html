@@ -2612,14 +2612,15 @@ function markPlaying() {
   for (const li of document.querySelectorAll("#list li, #plSongs li, #onlineList li, #topList li")) {
     const on = current && Number(li.dataset.id) === current.id;
     li.classList.toggle("playing", !!on);
-    li.classList.toggle("paused", !!on && audio.paused);
+    li.classList.toggle("paused", !!on && (remote ? !remote.playing : audio.paused));
   }
   shownPaused = audio.paused;
-  const icn = audio.paused ? "play" : "pause";
+  const pausedUI = remote ? !remote.playing : audio.paused;
+  const icn = pausedUI ? "play" : "pause";
   setIcon($("miniPlay"), icn);
   setIcon($("npPlay"), icn);
   setIcon($("lyrPlay"), icn);
-  $("np").classList.toggle("paused", audio.paused);
+  $("np").classList.toggle("paused", pausedUI);
   if (openPl) updatePlButton();
   if ("mediaSession" in navigator) {
     try { navigator.mediaSession.playbackState = current ? (audio.paused ? "paused" : "playing") : "none"; } catch (e) {}
@@ -2678,6 +2679,7 @@ function peekNext() {
 }
 
 function step(dir, auto = false, opts = {}) {
+  if (remote && !auto) return sendRemote(dir > 0 ? "next" : "prev");
   if (!current || !queue.length) return;
   let i = qi + dir;
   if (i >= queue.length) {
@@ -2856,7 +2858,9 @@ function startTrack(song, opts = {}) {
     if (el.readyState >= 1) seek(); else el.addEventListener("loadedmetadata", seek, { once: true });
   }
   if (autoplay) el.play().catch(() => {});
+  if (remote && autoplay) leaveRemote();
   renderNowPlaying(song);
+  reportPlayer(true);
   markPlaying();
   updatePosition(true);
   if (queueSheetOpen()) drawQueue();
@@ -2890,8 +2894,10 @@ function stopPlayer() {
   $("mini").classList.remove("show"); document.body.classList.remove("has-player"); closeNp();
   markPlaying();
   saveState(true);
+  reportPlayer(true);
 }
 function togglePlay() {
+  if (remote) { haptic(); return sendRemote(remote.playing ? "pause" : "play"); }
   if (!current) return;
   haptic();
   ensureAudioGraph();
@@ -2929,9 +2935,9 @@ function cycleRepeat() {
   toast(T("repeat_" + repeat), 1400);
 }
 
-onAudio("play", () => { markPlaying(); updatePosition(true); });
+onAudio("play", () => { playStartedAt = Date.now(); if (remote) leaveRemote(); markPlaying(); updatePosition(true); reportPlayer(true); });
 onAudio("playing", () => markPlaying());
-onAudio("pause", () => { markPlaying(); updatePosition(true); saveState(); });
+onAudio("pause", () => { markPlaying(); updatePosition(true); saveState(); reportPlayer(true); });
 onAudio("ended", () => {
   if (repeat === "one") { audio.currentTime = 0; audio.play().catch(() => {}); return; }
   step(1, true);
@@ -2966,10 +2972,11 @@ onAudio("error", () => {
   sendToChat(current, true, { reason: "error", code });
 });
 onAudio("loadedmetadata", () => updatePosition(true));
-onAudio("seeked", () => { updatePosition(true); saveState(); });
+onAudio("seeked", () => { updatePosition(true); saveState(); reportPlayer(true); });
 onAudio("ratechange", () => updatePosition(true));
 $("npSeek").addEventListener("input", () => { seeking = true; fillSlider($("npSeek")); });
 $("npSeek").addEventListener("change", () => {
+  if (remote) { seeking = false; if (remote.dur) sendRemote("seek", ($("npSeek").value / 1000) * remote.dur); return; }
   if (audio.duration) audio.currentTime = ($("npSeek").value / 1000) * audio.duration;
   seeking = false;
 });
@@ -3134,10 +3141,103 @@ function saveState(force = false) {
 window.addEventListener("pagehide", () => saveState(true));
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveState(true); else syncPlayback("visible"); });
 
+// ================================================================ sincronizare între ferestre (player_sync.py)
+// Pe Android fiecare intrare în aplicație poate deschide o fereastră nouă, iar cea veche cântă mai departe
+// în fundal; la fel Safari + Telegram. Fiecare fereastră își anunță starea; o fereastră care nu cântă arată
+// ce cântă alta și o comandă de la distanță; când una pornește, celelalte se opresc (cântă una singură).
+const IID = (() => { const a = new Uint8Array(8); crypto.getRandomValues(a); return Array.from(a, (b) => (b % 36).toString(36)).join("") + Date.now().toString(36).slice(-6); })();
+let remote = null;            // { iid, song, playing, pos, dur, at } — fereastra care cântă altundeva
+let playStartedAt = 0;        // când a pornit redarea în fereastra asta (cine pornește ultimul câștigă)
+let lastReport = 0, lastReportKey = "";
+function reportPlayer(force = false) {
+  if (remote) return;                                     // nu cânt eu → nu am ce anunța
+  const now = Date.now();
+  const song = current && !current.pending ? { id: current.id, title: current.title, artist: current.artist, thumb: current.thumb || null } : null;
+  const playing = !!song && !audio.paused;
+  const key = (song ? song.id : 0) + ":" + playing;
+  if (!force && key === lastReportKey && now - lastReport < 10000) return;
+  lastReport = now; lastReportKey = key;
+  const body = { iid: IID, song, playing, pos: isFinite(audio.currentTime) ? audio.currentTime : 0,
+                 dur: isFinite(audio.duration) ? audio.duration : null, started: playStartedAt || null };
+  fetch("api/player", { method: "POST", keepalive: true,
+    headers: { "Content-Type": "application/json", ...(initData ? { "X-Init-Data": initData } : { "X-Web-Token": webToken }) },
+    body: JSON.stringify(body) }).catch(() => {});
+}
+setInterval(() => { if (!remote && current && !audio.paused) reportPlayer(); }, 10000);
+function sendRemote(cmd, pos) {
+  if (!remote) return;
+  log("[FIX] comandă către fereastra", remote.iid, cmd);
+  api("api/player/cmd", { to: remote.iid, cmd, pos }).catch((e) => toast(e.message));
+  if (cmd === "pause" || cmd === "play") { remote.playing = cmd === "play"; remote.pos = remotePos(); remote.at = Date.now(); markPlaying(); }
+}
+function remotePos() {
+  if (!remote) return 0;
+  const p = remote.pos + (remote.playing ? (Date.now() - remote.at) / 1000 : 0);
+  return remote.dur ? Math.min(p, remote.dur) : p;
+}
+function onRemotePlayer(d) {
+  if (!d || d.iid === IID) return;
+  if (d.gone || !d.song) {
+    if (remote && remote.iid === d.iid) leaveRemote();
+    return;
+  }
+  const localPlaying = current && !audio.paused;
+  if (localPlaying) {
+    // cântă și cealaltă: cine a pornit mai târziu rămâne, eu mă opresc
+    if (d.playing && (d.started || 0) > playStartedAt) {
+      log("[FIX] altă fereastră a pornit redarea → mă opresc", d.iid);
+      audio.pause();
+    } else return;
+  }
+  if (!d.playing && (!remote || remote.iid !== d.iid) && current) return;   // nu înlocui piesa mea cu una oprită
+  enterRemote(d);
+}
+function enterRemote(d) {
+  const first = !remote || remote.iid !== d.iid || !remote.song || remote.song.id !== d.song.id;
+  remote = { iid: d.iid, song: d.song, playing: !!d.playing, pos: d.pos || 0, dur: d.dur || null, at: Date.now() };
+  if (first) {
+    log("[FIX] arăt piesa din altă fereastră", d.iid, d.song.id);
+    const known = (songs || []).find((x) => x.id === d.song.id);
+    renderNowPlaying(Object.assign({ color: known && known.color }, d.song));
+  }
+  markPlaying();
+  paintRemoteTime();
+}
+function leaveRemote() {
+  if (!remote) return;
+  log("[FIX] ies din modul „altă fereastră”", remote.iid);
+  remote = null;
+  if (current) renderNowPlaying(current);
+  else { $("mini").classList.remove("show"); document.body.classList.remove("has-player"); }
+  markPlaying();
+}
+function paintRemoteTime() {
+  if (!remote) return;
+  const c = remotePos(), d = remote.dur;
+  $("npCur").textContent = fmt(c);
+  $("npDur").textContent = fmt(d);
+  if (d) { $("miniBar").style.width = (c / d) * 100 + "%"; if (!seeking) { $("npSeek").value = (c / d) * 1000; fillSlider($("npSeek")); } }
+}
+setInterval(paintRemoteTime, 1000);
+function onRemoteCmd(d) {
+  if (!d || d.to !== IID || !current) return;
+  log("[FIX] comandă primită", d.cmd);
+  if (d.cmd === "pause") audio.pause();
+  else if (d.cmd === "play") { ensureAudioGraph(); audio.play().catch(() => {}); }
+  else if (d.cmd === "next") step(1);
+  else if (d.cmd === "prev") (audio.currentTime > 3 ? seekTo(0) : step(-1));
+  else if (d.cmd === "seek" && typeof d.pos === "number") seekTo(d.pos);
+  reportPlayer(true);
+}
+window.addEventListener("pagehide", () => { if (!remote) fetch("api/player", { method: "POST", keepalive: true,
+  headers: { "Content-Type": "application/json", ...(initData ? { "X-Init-Data": initData } : { "X-Web-Token": webToken }) },
+  body: JSON.stringify({ iid: IID, song: null, playing: false }) }).catch(() => {}); });
+
 // ---------------- sincronizare la revenire: în fundal (Android) WebView-ul poate pierde evenimentele
 // play/pause sau trecerea la piesa următoare, iar playerul ar arăta „oprit” deși sunetul merge.
 // Starea se recitește din elementele <audio> reale, nu din evenimente.
 function syncPlayback(reason) {
+  if (remote) { markPlaying(); paintRemoteTime(); return; }
   if (!current) return;
   const other = otherEl();
   if (audio.paused && !other.paused && other.getAttribute("src") && other !== fadingEl) {
@@ -3159,7 +3259,7 @@ window.addEventListener("focus", () => syncPlayback("focus"));
 window.addEventListener("pageshow", () => syncPlayback("pageshow"));
 if (tg && tg.onEvent) { try { tg.onEvent("activated", () => syncPlayback("activated")); } catch (e) {} }
 // plasă de siguranță cât aplicația e deschisă: iconița urmează mereu starea reală
-setInterval(() => { if (!document.hidden && current && audio.paused !== shownPaused) syncPlayback("interval"); }, 1500);
+setInterval(() => { if (!remote && !document.hidden && current && audio.paused !== shownPaused) syncPlayback("interval"); }, 1500);
 
 function readState() {
   let local = null;
@@ -3211,7 +3311,7 @@ $("miniPlay").onclick = (e) => { e.stopPropagation(); togglePlay(); };
 $("miniNext").onclick = (e) => { e.stopPropagation(); haptic(); step(1); };
 $("miniOpen").onclick = () => openNp();
 $("npPlay").onclick = togglePlay;
-$("npPrev").onclick = () => { haptic(); audio.currentTime > 3 ? (audio.currentTime = 0) : step(-1); };
+$("npPrev").onclick = () => { haptic(); remote ? sendRemote("prev") : audio.currentTime > 3 ? (audio.currentTime = 0) : step(-1); };
 $("npNext").onclick = () => { haptic(); step(1); };
 $("npShuffle").onclick = toggleShuffle;
 $("npRepeat").onclick = cycleRepeat;
@@ -3708,10 +3808,11 @@ function startFallback() {
 function stopFallback() { clearInterval(fallbackTimer); fallbackTimer = null; }
 
 function connectEvents() {
-  if (!initData || !window.EventSource) return startFallback();
+  if ((!initData && !WEB) || !window.EventSource) return startFallback();
   clearTimeout(reconnectTimer);
   if (es) es.close();
-  es = new EventSource(WEB ? "api/events?wt=" + encodeURIComponent(webToken) : "api/events?init=" + encodeURIComponent(initData));
+  es = new EventSource((WEB ? "api/events?wt=" + encodeURIComponent(webToken) : "api/events?init=" + encodeURIComponent(initData))
+    + "&iid=" + IID);
   es.onopen = () => {
     stopFallback();
     reconnectDelay = 5000;
@@ -3720,6 +3821,7 @@ function connectEvents() {
       if (playlists) loadPlaylists();
     }
     everConnected = true;
+    reportPlayer(true);                         // celelalte ferestre află din nou ce cânt eu
   };
   es.onerror = () => {
     startFallback();
@@ -3740,6 +3842,8 @@ function connectEvents() {
   on("playlist_changed", livePlaylistChanged);
   on("import_progress", liveImportProgress);
   on("import_done", liveImportDone);
+  on("player", onRemotePlayer);
+  on("player_cmd", onRemoteCmd);
 }
 
 // ================================================================ profil + limbă

@@ -137,3 +137,52 @@ def test_minimize_and_return_several_times(tmp_path):
 """
     res = _probe(tmp_path, action, "return window.__res;")
     assert res == [["1", "paused"], ["1", "playing"], ["2", "playing"], ["3", "playing"]]
+
+
+# ---------------------------------------------------------------- sincronizare între ferestre
+# Pe Android fiecare intrare în aplicație deschide o fereastră nouă, iar cea veche cântă mai departe în fundal.
+
+_OTHER_PLAYING = """
+  setTimeout(() => {
+    window.__sse("player", { iid: "otherwin01", playing: true, pos: 40, dur: 388, started: Date.now() - 40000,
+      song: { id: 342, title: "Army", artist: "Ellie Goulding", thumb: null } });
+    setTimeout(() => {
+      window.__shown = [document.getElementById("npTitle").textContent,
+                        document.getElementById("np").classList.contains("paused") ? "paused" : "playing",
+                        document.getElementById("mini").classList.contains("show")];
+      window.__calls.length = 0;
+      document.getElementById("npPlay").click();
+      document.getElementById("npNext").click();
+    }, 200);
+  }, 300);
+"""
+
+
+def test_new_window_shows_song_playing_in_other_window_and_controls_it(tmp_path):
+    res = _probe(tmp_path, _OTHER_PLAYING, """
+      const cmds = window.__calls.filter((c) => c.path.startsWith("api/player/cmd")).map((c) => [c.body.to, c.body.cmd]);
+      return [window.__shown, cmds];""")
+    assert res == [["Army", "playing", True], [["otherwin01", "pause"], ["otherwin01", "next"]]]
+
+
+def test_window_stops_when_another_window_starts_playing(tmp_path):
+    action = """
+  Object.defineProperty(HTMLMediaElement.prototype, "paused", { configurable: true,
+    get() { return this.__fakePaused !== false; } });
+  HTMLMediaElement.prototype.pause = function () { this.__fakePaused = true; this.dispatchEvent(new Event("pause")); };
+  window.__songs[0].src = "data:audio/mpeg,0";
+  play(window.__songs[0], window.__songs, "Test");
+  document.getElementById("audio").__fakePaused = false;
+  document.getElementById("audio").dispatchEvent(new Event("play"));
+  setTimeout(() => {
+    window.__sse("player", { iid: "otherwin02", playing: true, pos: 1, dur: 200, started: Date.now() + 5,
+      song: { id: 375, title: "Alta", artist: "X", thumb: null } });
+  }, 300);
+"""
+    res = _probe(tmp_path, action, 'return document.getElementById("audio").paused;')
+    assert res is True
+
+
+def test_events_connect_in_browser_mode_too(tmp_path):
+    url = _probe(tmp_path, "", "return window.__esUrl || null;", safari=True)
+    assert url and url.startswith("api/events?wt=")
