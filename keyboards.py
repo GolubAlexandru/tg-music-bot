@@ -60,3 +60,10 @@ def update_keyboard(lang: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.button(text=t(lang, "update_btn"), callback_data="upd:now")
     return kb.as_markup()
+
+
+def bg_stop_keyboard(lang: str) -> InlineKeyboardMarkup:
+    """Butonul „Oprește trimiterea” din mesajul de început al trimiterii în fundal."""
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "bgq_stop_btn"), callback_data="bgq:stop")
+    return kb.as_markup()

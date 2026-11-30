@@ -52,11 +52,15 @@ async def cache_audio(song_id: int, path: str) -> None:
 
 # ---------------------------------------------------------------- descărcare
 
-async def send_by_file_id(bot: Bot, chat_id: int, row) -> bool:
-    """Retrimite o melodie salvată, fără descărcare. False dacă file_id nu mai e valid."""
+async def send_by_file_id(bot: Bot, chat_id: int, row, count_play: bool = True) -> bool:
+    """Retrimite o melodie salvată, fără descărcare. False dacă file_id nu mai e valid.
+
+    count_play=False: trimiterea în masă („Ascultă în fundal”) nu se numără ca ascultare.
+    """
     try:
         await bot.send_audio(chat_id, row["file_id"])
-        db.add_play(row["id"], chat_id)
+        if count_play:
+            db.add_play(row["id"], chat_id)
         return True
     except TelegramBadRequest as exc:
         log.warning("file_id invalid pentru %s: %s", row["url"], exc)

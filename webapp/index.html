@@ -404,6 +404,9 @@
   .np-tools button { display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--hint); font-size: 11.5px; font-weight: 600; }
   .np-tools button .ii { width: 46px; height: 46px; border-radius: 15px; background: var(--soft); display: grid; place-items: center; color: var(--text); }
   .np-tools button.on .ii { background: var(--accent-soft); color: var(--accent); }
+  .np-tools { gap: 2px; }
+  .np-tools button .ii { width: 42px; height: 42px; }
+  .q-bg { width: 100%; margin: 2px 0 14px; }
 
   /* ---------- bara de jos ---------- */
   nav#tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 13; height: calc(var(--tabbar) + var(--safe-b));
@@ -834,6 +837,7 @@
       <button id="npQueue"><span class="ii" data-ic="queue"></span><span data-i="up_next"></span></button>
       <button id="npSleep"><span class="ii" data-ic="moon"></span><span id="npSleepLbl" data-i="sleep"></span></button>
       <button id="npSend"><span class="ii" data-ic="send"></span><span data-i="to_chat"></span></button>
+      <button id="npBg"><span class="ii" data-ic="headphones"></span><span data-i="bg_listen"></span></button>
     </div>
   </div>
 </div>
@@ -881,6 +885,7 @@
 <script>
 // ================================================================ iconițe (SVG, stil linie)
 const ICONS = {
+  headphones: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
   play: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor" stroke="none"/>',
   pause: '<rect x="6" y="4" width="4.2" height="16" rx="1.3" fill="currentColor" stroke="none"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.3" fill="currentColor" stroke="none"/>',
   skipBack: '<path d="M18.5 5.2v13.6a.9.9 0 0 1-1.4.75L8 13.1a1.3 1.3 0 0 1 0-2.2l9.1-6.45a.9.9 0 0 1 1.4.75z" fill="currentColor" stroke="none"/><rect x="4.5" y="4.5" width="2.4" height="15" rx="1.2" fill="currentColor" stroke="none"/>',
@@ -972,6 +977,9 @@ const I18N = {
     server_error: "Eroare de server ({s})",
     p_added: "adăugate", p_playlists: "playlisturi", p_since: "membru din",
     p_total: "Melodii în bibliotecă", p_lang: "Limbă", p_account: "Cont",
+    bg_listen: "În fundal", bg_listen_full: "🎧 Ascultă în fundal",
+    bg_hint: "Trimit coada în chat: apasă pe prima piesă și Telegram le cântă pe rând, și cu ecranul blocat.",
+    bg_sending: "Trimit {n} piese în chat…", bad_queue: "Coada e goală.",
     inv_open: "Invită un prieten", inv_title: "Invitații", inv_send: "📤 Trimite o invitație",
     inv_note: "Trimite un link unui prieten. Va avea acces după ce adminul confirmă. Linkul merge o singură dată, {days} zile.",
     inv_count: "Invitații active: {n} din {max}", inv_count_admin: "Invitații active: {n}",
@@ -1061,6 +1069,9 @@ const I18N = {
     server_error: "Server error ({s})",
     p_added: "added", p_playlists: "playlists", p_since: "member since",
     p_total: "Songs in library", p_lang: "Language", p_account: "Account",
+    bg_listen: "Background", bg_listen_full: "🎧 Listen in the background",
+    bg_hint: "Sends the queue to the chat: tap the first song and Telegram plays them in order, even with the screen locked.",
+    bg_sending: "Sending {n} songs to the chat…", bad_queue: "The queue is empty.",
     inv_open: "Invite a friend", inv_title: "Invites", inv_send: "📤 Send an invite",
     inv_note: "Send a link to a friend. They get access once the admin confirms. The link works once, for {days} days.",
     inv_count: "Active invites: {n} of {max}", inv_count_admin: "Active invites: {n}",
@@ -1150,6 +1161,9 @@ const I18N = {
     server_error: "Ошибка сервера ({s})",
     p_added: "добавлено", p_playlists: "плейлистов", p_since: "с нами с",
     p_total: "Песен в библиотеке", p_lang: "Язык", p_account: "Аккаунт",
+    bg_listen: "В фоне", bg_listen_full: "🎧 Слушать в фоне",
+    bg_hint: "Отправлю очередь в чат: нажми на первую песню, и Telegram сыграет их подряд, даже с заблокированным экраном.",
+    bg_sending: "Отправляю {n} песен в чат…", bad_queue: "Очередь пуста.",
     inv_open: "Пригласить друга", inv_title: "Приглашения", inv_send: "📤 Отправить приглашение",
     inv_note: "Отправь ссылку другу. Доступ появится после подтверждения админа. Ссылка одноразовая, действует {days} дн.",
     inv_count: "Активных приглашений: {n} из {max}", inv_count_admin: "Активных приглашений: {n}",
@@ -2790,6 +2804,11 @@ function drawQueue() {
   nowLi.classList.toggle("paused", audio.paused);
   nowUl.append(nowLi);
   const upcoming = queue.slice(qi + 1);
+  const bgBtn = document.createElement("button");
+  bgBtn.className = "pill accent q-bg";
+  bgBtn.textContent = T("bg_listen_full");
+  bgBtn.onclick = () => { popBack(); listenInBackground(); };
+  body.append(bgBtn);
   body.append(qHead(T("now_playing"), queueName || T("library")), nowUl,
               qHead(T("up_next"), I18N[lang].songs(upcoming.length)));
   if (!upcoming.length) {
@@ -3047,6 +3066,44 @@ $("npShuffle").onclick = toggleShuffle;
 $("npRepeat").onclick = cycleRepeat;
 $("npClose").onclick = () => popBack();
 $("npSend").onclick = () => current && sendToChat(current);
+$("npBg").onclick = () => listenInBackground();
+
+// ---------------- „Ascultă în fundal”: Mini App se oprește când e închisă / în fundal (limită Telegram),
+// dar playerul nativ Telegram cântă mesajele audio din chat în fundal → trimitem toată coada în chat.
+function queueItemsForChat() {
+  const items = [];
+  for (const it of queue.slice(Math.max(qi, 0))) {
+    if (!it) continue;
+    if (it.song && it.song.id) items.push({ id: it.song.id });
+    else if (it.yt_id) items.push({ yt_id: it.yt_id });
+    else if (it.id) items.push({ id: it.id });
+  }
+  return items;
+}
+async function listenInBackground() {
+  const items = queueItemsForChat();
+  if (!items.length) return toast(T("bad_queue"));
+  haptic("medium");
+  try {
+    const r = await api("api/send_queue", { items });
+    audio.pause();
+    setCloseConfirm(false);
+    toast(T("bg_sending", { n: r.total }), 1500);
+    setTimeout(() => { if (tg && tg.close) tg.close(); }, 900);
+  } catch (e) { toast(e.message); }
+}
+
+// ---------------- confirmare la închidere doar cât timp cântă muzica
+const canConfirmClose = !!(tg && tg.isVersionAtLeast && tg.isVersionAtLeast("6.2") && tg.enableClosingConfirmation);
+let closeConfirmOn = false;
+function setCloseConfirm(on) {
+  if (!canConfirmClose || on === closeConfirmOn) return;
+  closeConfirmOn = on;
+  try { on ? tg.enableClosingConfirmation() : tg.disableClosingConfirmation(); } catch (e) {}
+}
+onAudio("playing", () => setCloseConfirm(true));
+onAudio("pause", () => setCloseConfirm(false));
+onAudio("ended", () => setCloseConfirm(!!(current && !audio.paused)));
 $("npAddPl").onclick = () => current && pickPlaylist(current);
 $("npMore").onclick = () => current && songActions(current, {});
 

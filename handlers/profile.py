@@ -12,6 +12,7 @@ from aiogram.types import CallbackQuery, LinkPreviewOptions, MenuButtonWebApp, M
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import invites
+from services import bg_queue
 import runtime
 from formatting import format_date
 from i18n import LANGS, all_variants, t
@@ -150,3 +151,12 @@ async def cmd_app(message: Message, lang: str) -> None:
         await message.answer(t(lang, "app_open"), reply_markup=kb)
     else:
         await message.answer(t(lang, "app_off"))
+
+
+@router.callback_query(F.data == "bgq:stop")
+async def cb_bgq_stop(callback: CallbackQuery, lang: str) -> None:
+    """„Oprește trimiterea” — oprește doar trimiterea celui care apasă."""
+    if bg_queue.stop(callback.from_user.id):
+        await callback.answer()
+    else:
+        await callback.answer(t(lang, "bgq_nothing"))

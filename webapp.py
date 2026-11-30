@@ -27,6 +27,7 @@ import events
 import importer
 import invites
 import lyrics
+from services import bg_queue
 import stats as stats_mod
 import themes
 from database import Database, source_url
@@ -539,6 +540,18 @@ class MusicWebApp:
         row = self.db.random()
         return web.json_response({"song": self._song(row, request["user_id"]) if row else None})
 
+    async def send_queue(self, request: web.Request) -> web.Response:
+        """„Ascultă în fundal”: toată coada (de la piesa curentă) trimisă în chat, pentru playerul Telegram."""
+        body = await self._body(request)
+        uid = request["user_id"]
+        try:
+            items, capped = bg_queue.normalize(body.get("items"))
+        except bg_queue.BadQueue as exc:
+            log.warning("/api/send_queue respins pentru %s: %s", uid, exc)
+            return web.json_response({"error": "bad_queue"}, status=400)
+        bg_queue.start(self.bot, uid, items, self.fetch_song, capped)
+        return web.json_response({"ok": True, "total": len(items), "capped": capped})
+
     async def send_to_chat(self, request: web.Request) -> web.Response:
         row = await self._json_id(request)
         if not row:
@@ -728,6 +741,7 @@ class MusicWebApp:
         app.router.add_post("/api/played", self.played)
         app.router.add_get("/api/lyrics/{id:\\d+}", self.get_lyrics)
         app.router.add_post("/api/send", self.send_to_chat)
+        app.router.add_post("/api/send_queue", self.send_queue)
         app.router.add_post("/api/delete", self.delete)
         app.router.add_post("/api/add", self.add)
         app.router.add_get("/api/audio/{id}", self.audio)

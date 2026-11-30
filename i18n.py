@@ -544,6 +544,36 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "access_invited_by": {"ro": "👥 Invitat de: {inviter}", "en": "👥 Invited by: {inviter}",
                           "ru": "👥 Пригласил(а): {inviter}"},
+    # ------------------------------------------------------------ ascultare în fundal (coada trimisă în chat)
+    "bgq_start": {
+        "ro": "🎧 <b>Ascultă în fundal</b>: îți trimit {n} piese aici, în ordinea din coadă.\n"
+              "Apasă pe prima — Telegram le cântă pe rând, și cu ecranul blocat sau în alte aplicații.",
+        "en": "🎧 <b>Listen in the background</b>: sending {n} songs here, in queue order.\n"
+              "Tap the first one — Telegram plays them one after another, even with the screen locked.",
+        "ru": "🎧 <b>Слушать в фоне</b>: отправляю сюда {n} песен в порядке очереди.\n"
+              "Нажми на первую — Telegram сыграет их подряд, даже с заблокированным экраном.",
+    },
+    "bgq_capped": {
+        "ro": "(Coada e mai lungă — trimit primele {max}.)",
+        "en": "(The queue is longer — sending the first {max}.)",
+        "ru": "(Очередь длиннее — отправляю первые {max}.)",
+    },
+    "bgq_stop_btn": {"ro": "⏹ Oprește trimiterea", "en": "⏹ Stop sending", "ru": "⏹ Остановить отправку"},
+    "bgq_done": {
+        "ro": "✅ Gata: {sent} piese trimise (sărite: {skipped}).",
+        "en": "✅ Done: {sent} songs sent (skipped: {skipped}).",
+        "ru": "✅ Готово: отправлено {sent} (пропущено: {skipped}).",
+    },
+    "bgq_stopped": {
+        "ro": "⏹ Trimitere oprită: {sent} piese trimise.",
+        "en": "⏹ Sending stopped: {sent} songs sent.",
+        "ru": "⏹ Отправка остановлена: отправлено {sent}.",
+    },
+    "bgq_nothing": {
+        "ro": "Nu e nicio trimitere în curs.",
+        "en": "Nothing is being sent right now.",
+        "ru": "Сейчас ничего не отправляется.",
+    },
     # ------------------------------------------------------------ invitații
     "invite_requested": {
         "ro": "🙌 {inviter} te-a invitat! Am trimis cererea adminului — îți scriu aici când o aprobă.\n"
