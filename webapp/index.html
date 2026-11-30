@@ -2421,8 +2421,9 @@ async function pickPlaylist(song) {
   openSheet({ title: T("add_to_pl"), items });
 }
 
-async function sendToChat(song, quiet = false) {
-  try { await api("api/send", { id: song.id }); if (!quiet) { hapticOk(); toast(T("sent")); } }
+async function sendToChat(song, quiet = false, why = {}) {
+  const body = { id: song.id, reason: quiet ? "auto" : "button", platform: (tg && tg.platform) || (WEB ? "browser" : ""), ...why };
+  try { await api("api/send", body); if (!quiet) { hapticOk(); toast(T("sent")); } }
   catch (e) { toast(e.message); }
 }
 async function removeSong(song) {
@@ -2959,8 +2960,10 @@ onAudio("timeupdate", () => {
 });
 onAudio("error", () => {
   if (!current || !audio.getAttribute("src")) return;
+  const code = audio.error ? audio.error.code : null;
+  log("[FIX] eroare <audio>", code, audio.error && audio.error.message);
   toast(T("too_big"), 3500);
-  sendToChat(current, true);
+  sendToChat(current, true, { reason: "error", code });
 });
 onAudio("loadedmetadata", () => updatePosition(true));
 onAudio("seeked", () => { updatePosition(true); saveState(); });

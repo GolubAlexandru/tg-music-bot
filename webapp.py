@@ -310,6 +310,9 @@ class MusicWebApp:
         })
         await resp.prepare(request)
         q = events.bus.subscribe(uid)
+        # [FIX] diagnostic: mai multe conexiuni = aplicația e deschisă de mai multe ori (ex. una minimizată)
+        log.info("[FIX] Aplicație conectată: user %s, %s, conexiuni deschise: %s", uid,
+                 "browser" if request.get("web_session") else "Telegram", events.bus.count(uid))
         try:
             await resp.write(b"retry: 3000\n: conectat\n\n")
             while True:
@@ -326,6 +329,7 @@ class MusicWebApp:
             pass                                      # aplicația s-a închis
         finally:
             events.bus.unsubscribe(uid, q)
+            log.info("[FIX] Aplicație deconectată: user %s, conexiuni rămase: %s", uid, events.bus.count(uid))
         return resp
 
     async def me(self, request: web.Request) -> web.Response:
@@ -520,6 +524,7 @@ class MusicWebApp:
         if not row:
             return web.json_response({"error": "not_found"}, status=404)
         self.db.add_play(row["id"], request["user_id"])
+        log.info("[FIX] Ascultare în aplicație: user %s, piesa %s", request["user_id"], row["id"])
         if isinstance(body.get("duration"), (int, float)) and 0 < body["duration"] < 24 * 3600:
             self.db.set_duration(row["id"], int(body["duration"]))
         return web.json_response({"ok": True})
@@ -629,6 +634,11 @@ class MusicWebApp:
         row = await self._json_id(request)
         if not row:
             return web.json_response({"error": "not_found"}, status=404)
+        body = await self._body(request)
+        reason = body.get("reason") if body.get("reason") in ("button", "error", "auto") else "?"
+        # [FIX] diagnostic: de ce ajunge o piesă în chat (butonul „În chat” sau eroare de redare în aplicație)
+        log.info("[FIX] Trimis în chat: user %s, piesa %s, motiv %s, eroare media %s, platformă %s",
+                 request["user_id"], row["id"], reason, body.get("code"), str(body.get("platform") or "?")[:20])
         ok = await self.send(request["user_id"], row)
         return web.json_response({"ok": ok})
 

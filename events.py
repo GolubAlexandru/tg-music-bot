@@ -30,6 +30,10 @@ class EventBus:
         self._subs[user_id].add(q)
         return q
 
+    def count(self, user_id: int) -> int:
+        """Câte conexiuni live are utilizatorul (fiecare aplicație deschisă = una)."""
+        return len(self._subs.get(user_id, ()))
+
     def unsubscribe(self, user_id: int, q: asyncio.Queue) -> None:
         self._subs[user_id].discard(q)
         if not self._subs[user_id]:
