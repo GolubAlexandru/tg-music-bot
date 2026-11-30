@@ -130,6 +130,16 @@ Gesturi: glisare stânga/dreapta pe mini-player = piesa următoare/anterioară; 
 playerul mare = închidere; glisare pe o piesă din listă = „Adaugă în coadă”. Playerul ia culoarea
 copertei (calculată pe server cu ffmpeg; pentru piesele vechi, în fundal la pornire).
 
+**🎧 Ascultă în fundal** (în player sau în „Urmează”): Telegram oprește aplicația când e închisă sau când
+treci în altă aplicație — e o limită a Mini App-urilor, nu a botului. Butonul trimite în chat **toată coada**,
+de la piesa curentă, în ordinea de redare (cel mult 500 de piese, ~1 pe secundă, cât permite Telegram), apoi
+închide aplicația. Apeși pe prima piesă și playerul nativ Telegram le cântă pe rând, **și cu ecranul blocat
+sau în alte aplicații**. Mesajul de început are butonul **⏹ Oprește trimiterea**; o cerere nouă o înlocuiește pe
+cea veche. Piesele din Radio încă nedescărcate se descarcă la rândul lor. Piesele trimise așa nu se numără
+în statistici (o singură piesă trimisă cu „În chat” se numără, ca înainte).
+
+**Confirmare la închidere:** cât timp cântă muzica în aplicație, Telegram întreabă înainte s-o închidă.
+
 **Statistici** (Profil → 📊 Statistici): comutator **Lună / An** și săgeți ‹ › pentru perioadele
 anterioare (până la prima ascultare). Arată ascultările, minutele (din durata pieselor; piesele fără
 durată cunoscută se numără ca ascultare, fără minute), piesele și artiștii diferiți, un grafic pe zile
