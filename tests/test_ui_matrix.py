@@ -100,3 +100,40 @@ def test_returning_to_app_follows_next_song_started_in_background(tmp_path):
     title = _probe(tmp_path, action,
                    'return [document.getElementById("npTitle").textContent, document.getElementById("np").classList.contains("paused")];')
     assert title == ["Nightcall (Extended Version With A Very Long Title) 2", False]
+
+
+def test_minimize_and_return_several_times(tmp_path):
+    """Flux complet: ieși din aplicație / revii de mai multe ori; între timp sunetul se oprește, repornește
+    și trece singur la piesele următoare (pe ambele elemente <audio>), fără ca pagina să primească evenimente."""
+    action = """
+  Object.defineProperty(HTMLMediaElement.prototype, "paused", { configurable: true,
+    get() { return this.__fakePaused !== false; } });
+  let hidden = false;
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => hidden ? "hidden" : "visible" });
+  const flip = (h) => { hidden = h; document.dispatchEvent(new Event("visibilitychange")); };
+  for (let i = 0; i < 4; i++) window.__songs[i].src = "data:audio/mpeg," + i;
+  const A = document.getElementById("audio"), B = document.getElementById("audio2");
+  const shown = () => [document.getElementById("npTitle").textContent.slice(-1),
+                       document.getElementById("np").classList.contains("paused") ? "paused" : "playing"];
+  window.__res = [];
+  play(window.__songs[0], window.__songs, "Test");
+  A.__fakePaused = false;
+  openNp();
+  const cycles = [
+    () => { A.__fakePaused = true; },                                              // s-a oprit (căști scoase)
+    () => { A.__fakePaused = false; },                                             // repornit din notificare
+    () => { A.__fakePaused = true; B.setAttribute("src", "data:audio/mpeg,1"); B.__fakePaused = false; },  // piesa 2
+    () => { B.__fakePaused = true; A.setAttribute("src", "data:audio/mpeg,2"); A.__fakePaused = false; },  // piesa 3
+  ];
+  let k = 0;
+  const next = () => {
+    if (k >= cycles.length) return;
+    flip(true);
+    cycles[k++]();
+    setTimeout(() => { flip(false); window.__res.push(shown()); setTimeout(next, 150); }, 150);
+  };
+  setTimeout(next, 300);
+"""
+    res = _probe(tmp_path, action, "return window.__res;")
+    assert res == [["1", "paused"], ["1", "playing"], ["2", "playing"], ["3", "playing"]]
