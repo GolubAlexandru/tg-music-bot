@@ -466,6 +466,50 @@ class Database:
         with self._connect() as conn:
             conn.execute("UPDATE users SET invited_by = ? WHERE user_id = ?", (inviter_id, user_id))
 
+    # ---------------------------------------------------------- sesiuni web (player în Safari)
+
+    _WEB_ACTIVE = "revoked = 0 AND expires_at > datetime('now')"
+
+    def create_web_session(self, user_id: int, token_hash: str, device: str, days: int, keep: int) -> sqlite3.Row:
+        """Sesiune nouă; cele mai vechi sesiuni active peste `keep` - 1 sunt anulate (rămân cel mult `keep`)."""
+        with self._connect() as conn:
+            old = conn.execute(f"SELECT id FROM web_sessions WHERE user_id = ? AND {self._WEB_ACTIVE} "
+                               "ORDER BY last_used_at DESC, id DESC", (user_id,)).fetchall()
+            for r in old[max(0, keep - 1):]:
+                conn.execute("UPDATE web_sessions SET revoked = 1 WHERE id = ?", (r["id"],))
+            cur = conn.execute("INSERT INTO web_sessions (user_id, token_hash, device, expires_at) "
+                               "VALUES (?, ?, ?, datetime('now', ?))", (user_id, token_hash, device, f"+{int(days)} days"))
+            return conn.execute("SELECT * FROM web_sessions WHERE id = ?", (cur.lastrowid,)).fetchone()
+
+    def web_session_by_hash(self, token_hash: str) -> sqlite3.Row | None:
+        """Sesiunea activă (neanulată, neexpirată) cu acest hash, altfel None."""
+        with self._connect() as conn:
+            return conn.execute(f"SELECT * FROM web_sessions WHERE token_hash = ? AND {self._WEB_ACTIVE}",
+                                (token_hash,)).fetchone()
+
+    def touch_web_session(self, session_id: int, days: int) -> None:
+        """Valabilitate glisantă: folosită acum → expiră peste `days` zile. Scrie cel mult o dată la 10 minute."""
+        with self._connect() as conn:
+            conn.execute("UPDATE web_sessions SET last_used_at = CURRENT_TIMESTAMP, expires_at = datetime('now', ?) "
+                         "WHERE id = ? AND last_used_at < datetime('now', '-10 minutes')", (f"+{int(days)} days", session_id))
+
+    def web_sessions_of(self, user_id: int) -> list[sqlite3.Row]:
+        with self._connect() as conn:
+            return conn.execute(f"SELECT id, device, created_at, last_used_at, expires_at FROM web_sessions "
+                                f"WHERE user_id = ? AND {self._WEB_ACTIVE} ORDER BY last_used_at DESC, id DESC",
+                                (user_id,)).fetchall()
+
+    def revoke_web_session(self, session_id: int, user_id: int) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute("UPDATE web_sessions SET revoked = 1 WHERE id = ? AND user_id = ? AND revoked = 0",
+                               (session_id, user_id))
+            return cur.rowcount == 1
+
+    def revoke_web_sessions_of(self, user_id: int) -> int:
+        with self._connect() as conn:
+            return conn.execute("UPDATE web_sessions SET revoked = 1 WHERE user_id = ? AND revoked = 0",
+                                (user_id,)).rowcount
+
     # ---------------------------------------------------------- tema aplicației
 
     def get_theme(self, user_id: int) -> str | None:

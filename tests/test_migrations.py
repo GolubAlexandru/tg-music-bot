@@ -34,7 +34,7 @@ def test_legacy_db_is_upgraded_with_backup(tmp_path):
     path = tmp_path / "songs.db"
     _legacy_db(path)
     db = Database(path)
-    assert _version(path) == migrations.LATEST_VERSION == 5
+    assert _version(path) == migrations.LATEST_VERSION == 6
 
     song = db.get(1)
     for col in ("added_by", "thumbnail", "play_count", "duration", "color"):

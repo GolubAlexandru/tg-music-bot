@@ -14,14 +14,16 @@ import ui_matrix  # noqa: E402
 pytestmark = pytest.mark.skipif(ui_matrix.find_chrome() is None, reason="Chrome nu e instalat")
 
 # cele mai riscante combinații: cel mai mic telefon, telefon culcat, tabletă
-CASES = [(screen, vp) for screen in ("songs", "profile", "player", "invites")
+CASES = [(screen, vp, False) for screen in ("songs", "profile", "player", "invites")
          for vp in ("iphone-se-1", "landscape", "tablet")]
+# și fără Telegram (playerul deschis în Safari cu linkul personal)
+CASES += [(screen, vp, True) for screen in ("profile", "player") for vp in ("iphone-se-1", "iphone-14")]
 
 
-@pytest.mark.parametrize(("screen", "viewport"), CASES)
-def test_screen_fits(tmp_path, screen, viewport):
+@pytest.mark.parametrize(("screen", "viewport", "safari"), CASES)
+def test_screen_fits(tmp_path, screen, viewport, safari):
     page = tmp_path / f"{screen}.html"
-    page.write_text(ui_matrix.build_page(ui_matrix.SCREENS[screen]), encoding="utf-8")
+    page.write_text(ui_matrix.build_page(ui_matrix.SCREENS[screen], safari), encoding="utf-8")
     res = ui_matrix.run(ui_matrix.find_chrome(), page, ui_matrix.VIEWPORTS[viewport], None)
     assert not res.get("error"), res
     assert res["overflow"] == [], f"iese din ecran în dreapta: {res['overflow']}"

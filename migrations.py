@@ -95,12 +95,32 @@ def m005_invites(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE users ADD COLUMN invited_by INTEGER")
 
 
+def m006_web_sessions(conn: sqlite3.Connection) -> None:
+    """Linkurile personale pentru playerul din browser (Safari): în bază stă doar hash-ul tokenului."""
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS web_sessions (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id       INTEGER NOT NULL,
+            token_hash    TEXT NOT NULL UNIQUE,
+            device        TEXT,
+            created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            last_used_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            expires_at    TEXT NOT NULL,
+            revoked       INTEGER NOT NULL DEFAULT 0
+        )
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_web_sessions_user ON web_sessions(user_id)")
+
+
 MIGRATIONS: list[tuple[int, Callable[[sqlite3.Connection], None]]] = [
     (1, m001_legacy_columns),
     (2, m002_playlist_source),
     (3, m003_user_access),
     (4, m004_user_theme),
     (5, m005_invites),
+    (6, m006_web_sessions),
 ]
 LATEST_VERSION = MIGRATIONS[-1][0]
 

@@ -85,5 +85,6 @@ def remove(user_id: int, by: int) -> Result:
         return Result.ALREADY
     db.set_access(user_id, REMOVED, by)
     _approved.discard(user_id)
-    log.info("Acces scos: %s (de %s)", user_id, by)
+    closed = db.revoke_web_sessions_of(user_id)        # linkurile din Safari nu mai merg
+    log.info("Acces scos: %s (de %s); sesiuni web închise: %s", user_id, by, closed)
     return Result.OK

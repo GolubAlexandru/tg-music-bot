@@ -1,7 +1,8 @@
 """Serverul pentru aplicația din Telegram (Mini App): pagina + un API mic.
 
-Fiecare cerere către /api e verificată cu semnătura Telegram (initData), deci doar
-utilizatorii permiși (access_control: .env + aprobați din Telegram) pot vedea sau reda melodii.
+Fiecare cerere către /api e verificată cu semnătura Telegram (initData) sau, în browser (Safari),
+cu tokenul personal din web_sessions; doar utilizatorii permiși (access_control: .env + aprobați din
+Telegram) pot vedea sau reda melodii.
 """
 
 import asyncio
@@ -13,6 +14,7 @@ import logging
 import re
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Awaitable, Callable
 
 from aiohttp import web
@@ -30,12 +32,14 @@ import lyrics
 from services import bg_queue
 import stats as stats_mod
 import themes
+import web_sessions
 from database import Database, source_url
 from i18n import DEFAULT_LANG, LANGS, t
 
 log = logging.getLogger("music_bot.webapp")
 
 STATIC_DIR = config.BASE_DIR / "webapp"
+ICONS = {f"/{name}": STATIC_DIR / "icons" / name for name in ("icon-192.png", "icon-512.png", "apple-touch-icon.png")}
 AUDIO_LINK_TTL = 12 * 3600
 INIT_DATA_TTL = 24 * 3600
 PAGE_DEFAULT, PAGE_MAX = 100, 500     # paginarea bibliotecii în aplicație
@@ -195,6 +199,8 @@ class MusicWebApp:
         if not init_data and request.path == "/api/events":
             # EventSource nu poate trimite antete → initData vine în URL, verificat la fel
             init_data = request.query.get("init", "")
+        if not init_data:
+            return await self._web_auth(request, handler)
         try:
             data = safe_parse_webapp_init_data(config.BOT_TOKEN, init_data)
         except ValueError:
@@ -206,6 +212,28 @@ class MusicWebApp:
             return web.json_response({"error": "forbidden", "id": uid}, status=403)
         request["user_id"] = data.user.id
         request["tg_user"] = data.user
+        request["web_session"] = None
+        return await handler(request)
+
+    async def _web_auth(self, request: web.Request, handler):
+        """Playerul din browser: tokenul personal (antet X-Web-Token; pentru SSE în URL, ?wt=)."""
+        token = request.headers.get("X-Web-Token", "")
+        if not token and request.path == "/api/events":
+            token = request.query.get("wt", "")
+        if not token:
+            return web.json_response({"error": "open_in_tg"}, status=401)
+        found = await asyncio.to_thread(web_sessions.resolve, token)
+        if found is None:
+            return web.json_response({"error": "web_expired"}, status=401)
+        uid, session_id = found
+        if request.path == "/api/web_link":
+            # un link nou se cere doar din Telegram (dovada că omul are încă Telegram-ul lui)
+            return web.json_response({"error": "open_in_tg"}, status=403)
+        row = self.db.get_user(uid)
+        request["user_id"] = uid
+        request["tg_user"] = SimpleNamespace(id=uid, first_name=row["first_name"] if row else None,
+                                             username=row["username"] if row else None)
+        request["web_session"] = session_id
         return await handler(request)
 
     async def _json_id(self, request: web.Request):
@@ -258,6 +286,22 @@ class MusicWebApp:
             return web.Response(status=304, headers=headers)
         return web.Response(body=body, content_type="text/html", charset="utf-8", headers=headers)
 
+    async def manifest(self, request: web.Request) -> web.Response:
+        """Pentru „Adaugă pe ecranul principal” (Safari / Chrome): se deschide pe tot ecranul, ca o aplicație.
+
+        Fără start_url: telefonul păstrează adresa curentă, cu linkul personal (#t=…) în ea.
+        """
+        return web.json_response({
+            "name": "Music", "short_name": "Music", "display": "standalone", "scope": "./",
+            "background_color": "#0f1218", "theme_color": "#0f1218",
+            "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+                      {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
+        }, content_type="application/manifest+json", headers={"Cache-Control": "public, max-age=86400"})
+
+    async def icon(self, request: web.Request) -> web.StreamResponse:
+        path = ICONS[request.path]
+        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=604800", "Content-Type": "image/png"})
+
     async def events(self, request: web.Request) -> web.StreamResponse:
         """Actualizări live (Server-Sent Events): piese noi/șterse, playlisturi, progresul importului."""
         uid = request["user_id"]
@@ -290,6 +334,8 @@ class MusicWebApp:
         bot_user = await self.bot.me()
         return web.json_response({
             "id": tg_user.id,
+            "name": tg_user.first_name,
+            "username": tg_user.username,
             "lang": row["lang"],
             "theme": row["theme"] or themes.DEFAULT,
             "since": row["created_at"],
@@ -298,6 +344,9 @@ class MusicWebApp:
             # cu un link fix (WEBAPP_URL). Cu tunelul rapid (link nou la fiecare pornire) folosim
             # t.me/bot?start=pl_<id>: botul răspunde cu un buton care deschide aplicația pe playlist.
             "share_mode": "startapp" if config.WEBAPP_URL else "start",
+            "web": request.get("web_session") is not None,
+            # fără WEBAPP_URL (tunel rapid) adresa se schimbă la repornire → linkul din Safari trebuie redeschis
+            "fixed_url": bool(config.WEBAPP_URL),
             **self.db.stats(tg_user.id),
         })
 
@@ -363,6 +412,30 @@ class MusicWebApp:
         body = await self._body(request)
         code = body.get("code")
         if not isinstance(code, str) or not await asyncio.to_thread(invites.revoke, code, request["user_id"]):
+            return web.json_response({"error": "not_found"}, status=404)
+        return web.json_response({"ok": True})
+
+    # ---------------------------------------------------------- player în browser
+
+    async def web_link(self, request: web.Request) -> web.Response:
+        tg_user = request["tg_user"]          # numele rămân în bază: în browser nu avem datele Telegram
+        self.db.touch_user(tg_user.id, tg_user.first_name, tg_user.username)
+        token, row = await asyncio.to_thread(web_sessions.create, request["user_id"], request.headers.get("User-Agent"))
+        return web.json_response({"token": token, "days": web_sessions.SESSION_DAYS, "id": row["id"]})
+
+    async def web_sessions_list(self, request: web.Request) -> web.Response:
+        rows = await asyncio.to_thread(web_sessions.sessions, request["user_id"])
+        current = request.get("web_session")
+        return web.json_response({"limit": web_sessions.MAX_ACTIVE, "sessions": [
+            {"id": r["id"], "device": r["device"], "created_at": r["created_at"], "last_used_at": r["last_used_at"],
+             "current": r["id"] == current} for r in rows]})
+
+    async def web_sessions_revoke(self, request: web.Request) -> web.Response:
+        body = await self._body(request)
+        sid = body.get("id")
+        if not isinstance(sid, int) or isinstance(sid, bool):
+            return web.json_response({"error": "bad_request"}, status=400)
+        if not await asyncio.to_thread(web_sessions.revoke, sid, request["user_id"]):
             return web.json_response({"error": "not_found"}, status=404)
         return web.json_response({"ok": True})
 
@@ -722,6 +795,9 @@ class MusicWebApp:
         app.on_response_prepare.append(_security_headers)
         log.debug("[FIX] anteturi de securitate active (CSP, nosniff, no-referrer)")
         app.router.add_get("/", self.index)
+        app.router.add_get("/manifest.webmanifest", self.manifest)
+        for path in ICONS:
+            app.router.add_get(path, self.icon)
         app.router.add_get("/api/me", self.me)
         app.router.add_get("/api/events", self.events)
         app.router.add_post("/api/lang", self.lang)
@@ -729,6 +805,9 @@ class MusicWebApp:
         app.router.add_get("/api/invites", self.invites_list)
         app.router.add_post("/api/invites", self.invites_create)
         app.router.add_post("/api/invites/revoke", self.invites_revoke)
+        app.router.add_post("/api/web_link", self.web_link)
+        app.router.add_get("/api/web_sessions", self.web_sessions_list)
+        app.router.add_post("/api/web_sessions/revoke", self.web_sessions_revoke)
         app.router.add_get("/api/songs", self.songs)
         app.router.add_get("/api/search_online", self.search_online)
         app.router.add_post("/api/fetch", self.fetch)

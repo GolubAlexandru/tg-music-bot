@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Music</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Music">
+<meta name="theme-color" content="#0f1218" id="themeColor">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
@@ -407,6 +414,12 @@
   .np-tools { gap: 2px; }
   .np-tools button .ii { width: 42px; height: 42px; }
   .q-bg { width: 100%; margin: 2px 0 14px; }
+  .web-box { margin-bottom: 22px; }
+  .web-box .inv-send + .inv-send { margin-top: 0; }
+  .web-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: var(--accent-soft); color: var(--accent); vertical-align: 1px; }
+  .web-link { width: 100%; padding: 12px; border-radius: 12px; border: 0; background: var(--soft); font-size: 13px; margin: 6px 0 12px; }
+  .sound .web-only { color: var(--hint); font-size: 13.5px; line-height: 1.45; margin: 6px 0 0; }
 
   /* ---------- bara de jos ---------- */
   nav#tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 13; height: calc(var(--tabbar) + var(--safe-b));
@@ -748,6 +761,15 @@
       <li id="statsBtn"><span class="flag">📊</span><span class="name" data-i="st_open"></span></li>
       <li id="invitesBtn"><span class="flag">👥</span><span class="name" data-i="inv_open"></span></li>
     </ul>
+    <div class="section-title" data-i="web_title" style="margin-left:4px"></div>
+    <div class="web-box" id="webBox">
+      <div class="inv-note" id="webNote"></div>
+      <button class="pill accent inv-send" id="webOpen" data-i="web_open"></button>
+      <button class="pill ghost inv-send" id="webCopy" data-i="web_copy"></button>
+      <div class="section-title" id="webDevTitle" data-i="web_devices" style="margin:14px 4px 8px" hidden></div>
+      <ul class="rows" id="webDevices" hidden></ul>
+      <button class="pill ghost inv-send" id="webLogout" data-i="web_logout" hidden style="margin-top:12px"></button>
+    </div>
     <div class="section-title" data-i="p_theme" style="margin-left:4px"></div>
     <div class="themes" id="themeOptions"></div>
     <div class="section-title" data-i="p_lang" style="margin-left:4px"></div>
@@ -943,7 +965,7 @@
       <button id="npSound"><span class="ii" data-ic="sliders"></span><span data-i="sound"></span></button>
       <button id="npQueue"><span class="ii" data-ic="queue"></span><span data-i="up_next"></span></button>
       <button id="npSend"><span class="ii" data-ic="send"></span><span data-i="to_chat"></span></button>
-      <button id="npBg"><span class="ii" data-ic="headphones"></span><span data-i="bg_listen"></span></button>
+      <button id="npListenBg"><span class="ii" data-ic="headphones"></span><span data-i="bg_listen"></span></button>
     </div>
   </div>
 </div>
@@ -1142,6 +1164,17 @@ const I18N = {
     crossfade: "Trecere între piese", crossfade_off: "Oprită",
     share: "Distribuie", share_text: "Ascultă playlistul „{t}”", link_copied: "Linkul a fost copiat",
     share_private: "Playlistul e privat. Îl fac public, ca să-l poată deschide cei care primesc linkul?",
+    web_title: "Ascultă ca în Spotify", web_open: "🌐 Deschide în Safari / browser", web_copy: "Copiază linkul personal",
+    web_note: "În Telegram muzica se oprește când ieși din aplicație. Deschisă în Safari (sau alt browser), cântă și cu ecranul blocat, trece singură la piesa următoare și are butoane pe ecranul de blocare. Linkul e personal: nu-l da altcuiva. În Safari: Partajează → „Adaugă pe ecranul principal”.",
+    web_note_tunnel: "Botul nu are încă o adresă fixă: după o repornire a botului, linkul vechi nu mai merge — deschide-l din nou de aici.",
+    web_note_in: "Ești în playerul din browser: muzica merge și în fundal. Egalizatorul și trecerea lină între piese sunt doar în Telegram.",
+    web_open_hint: "Dacă s-a deschis tot în Telegram: apasă ⋯ (sus) → „Deschide în Safari”.",
+    web_copied: "Link copiat — lipește-l în Safari", web_copy_manual: "Copiază linkul și deschide-l în Safari:",
+    web_devices: "Dispozitive conectate", web_this: "acesta", web_last: "folosit {d}", web_disconnect: "Deconectează",
+    web_disconnect_q: "Deconectezi „{d}”? Linkul de pe el nu va mai merge.", web_logout: "Ieși de pe acest dispozitiv",
+    web_logged_out: "Te-ai deconectat. Ca să asculți din nou aici, deschide linkul din Telegram (Profil → Deschide în Safari).",
+    web_expired: "Linkul a expirat sau a fost deconectat. Deschide-l din nou din Telegram: Profil → Deschide în Safari.",
+    web_sound_note: "Egalizatorul și trecerea lină între piese merg doar în Telegram: în browser sunetul trece direct, ca să poată cânta în fundal.",
     home_screen: "Adaugă pe ecranul principal", home_added: "E deja pe ecranul principal", home_done: "Adăugată pe ecranul principal",
     fullscreen_failed: "Ecranul complet nu e disponibil aici",
     importing: "Se importă „{t}”", import_finished: "„{t}” importat: {ok} din {total} piese",
@@ -1231,6 +1264,17 @@ const I18N = {
     crossfade: "Crossfade", crossfade_off: "Off",
     share: "Share", share_text: "Listen to the playlist “{t}”", link_copied: "Link copied",
     share_private: "This playlist is private. Make it public so people with the link can open it?",
+    web_title: "Listen like Spotify", web_open: "🌐 Open in Safari / browser", web_copy: "Copy personal link",
+    web_note: "In Telegram the music stops when you leave the app. Opened in Safari (or another browser), it keeps playing with the screen locked, moves to the next song by itself and has lock-screen controls. The link is personal: don't share it. In Safari: Share → “Add to Home Screen”.",
+    web_note_tunnel: "The bot doesn't have a fixed address yet: after the bot restarts, the old link stops working — open it again from here.",
+    web_note_in: "You're in the browser player: music keeps playing in the background. The equalizer and crossfade are only in Telegram.",
+    web_open_hint: "If it opened inside Telegram: tap ⋯ (top) → “Open in Safari”.",
+    web_copied: "Link copied — paste it into Safari", web_copy_manual: "Copy the link and open it in Safari:",
+    web_devices: "Connected devices", web_this: "this one", web_last: "used {d}", web_disconnect: "Disconnect",
+    web_disconnect_q: "Disconnect “{d}”? Its link will stop working.", web_logout: "Log out on this device",
+    web_logged_out: "You're logged out. To listen here again, open the link from Telegram (Profile → Open in Safari).",
+    web_expired: "The link expired or was disconnected. Open it again from Telegram: Profile → Open in Safari.",
+    web_sound_note: "The equalizer and crossfade only work in Telegram: in the browser the sound goes straight through so it can play in the background.",
     home_screen: "Add to home screen", home_added: "Already on your home screen", home_done: "Added to home screen",
     fullscreen_failed: "Fullscreen isn't available here",
     importing: "Importing “{t}”", import_finished: "“{t}” imported: {ok} of {total} tracks",
@@ -1320,6 +1364,17 @@ const I18N = {
     crossfade: "Плавный переход", crossfade_off: "Выкл.",
     share: "Поделиться", share_text: "Послушай плейлист «{t}»", link_copied: "Ссылка скопирована",
     share_private: "Плейлист приватный. Сделать его публичным, чтобы его могли открыть по ссылке?",
+    web_title: "Слушать как в Spotify", web_open: "🌐 Открыть в Safari / браузере", web_copy: "Скопировать личную ссылку",
+    web_note: "В Telegram музыка останавливается, когда выходишь из приложения. В Safari (или другом браузере) она играет и с заблокированным экраном, сама переходит к следующей песне и управляется с экрана блокировки. Ссылка личная — никому её не давай. В Safari: Поделиться → «На экран „Домой“».",
+    web_note_tunnel: "У бота пока нет постоянного адреса: после перезапуска бота старая ссылка перестаёт работать — открой её снова отсюда.",
+    web_note_in: "Ты в плеере в браузере: музыка играет и в фоне. Эквалайзер и плавный переход между треками — только в Telegram.",
+    web_open_hint: "Если открылось внутри Telegram: нажми ⋯ (вверху) → «Открыть в Safari».",
+    web_copied: "Ссылка скопирована — вставь её в Safari", web_copy_manual: "Скопируй ссылку и открой её в Safari:",
+    web_devices: "Подключённые устройства", web_this: "это", web_last: "использовано {d}", web_disconnect: "Отключить",
+    web_disconnect_q: "Отключить «{d}»? Ссылка на нём перестанет работать.", web_logout: "Выйти на этом устройстве",
+    web_logged_out: "Ты вышел(а). Чтобы снова слушать здесь, открой ссылку из Telegram (Профиль → Открыть в Safari).",
+    web_expired: "Ссылка истекла или отключена. Открой её снова из Telegram: Профиль → Открыть в Safari.",
+    web_sound_note: "Эквалайзер и плавный переход работают только в Telegram: в браузере звук идёт напрямую, чтобы играть в фоне.",
     home_screen: "Добавить на главный экран", home_added: "Уже на главном экране", home_done: "Добавлено на главный экран",
     fullscreen_failed: "Полноэкранный режим здесь недоступен",
     importing: "Импорт «{t}»", import_finished: "«{t}» импортирован: {ok} из {total} треков",
@@ -1344,6 +1399,8 @@ function applyTheme(id, remember = true) {
   const root = document.documentElement;
   if (theme === "telegram") delete root.dataset.theme; else root.dataset.theme = theme;
   if (remember) { try { localStorage.setItem("theme", theme); } catch (e) {} }
+  const tc = document.getElementById("themeColor");
+  if (tc) tc.content = getComputedStyle(root).getPropertyValue("--bg").trim() || "#0f1218";
   if (!tg) return;
   try {
     if (theme === "telegram") {
@@ -1358,6 +1415,28 @@ function applyTheme(id, remember = true) {
 }
 applyTheme(cachedTheme(), false);   // înainte de orice desen: tema din ultima deschidere
 const initData = (tg && tg.initData) || "";
+// ---------------- playerul în browser (Safari): tokenul personal vine în fragmentul adresei (#t=…),
+// care nu ajunge la server. Rămâne în adresă intenționat: pe iPhone, aplicația pusă pe ecranul principal
+// nu vede localStorage-ul din Safari, deci își ia tokenul din adresa salvată. Vezi web_sessions.py.
+const WEB_KEY = "webToken";
+let webToken = "";
+if (!initData) {
+  const m = /(?:^#|&)t=([A-Za-z0-9_-]{20,200})/.exec(location.hash);
+  if (m) {
+    webToken = m[1];
+    try { localStorage.setItem(WEB_KEY, webToken); } catch (e) {}
+    if (location.hash !== "#t=" + webToken) history.replaceState(null, "", location.pathname + location.search + "#t=" + webToken);
+  } else {
+    try { webToken = localStorage.getItem(WEB_KEY) || ""; } catch (e) {}
+  }
+}
+const WEB = !initData && !!webToken;
+if (WEB) document.documentElement.classList.add("web");
+function forgetWebToken() {
+  webToken = "";
+  try { localStorage.removeItem(WEB_KEY); } catch (e) {}
+  history.replaceState(null, "", location.pathname + location.search);
+}
 const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
 const userName = tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") : "";
 let lang = (() => {
@@ -1427,7 +1506,7 @@ function toast(text, ms = 2300) {
 }
 
 async function api(path, body) {
-  const opts = { headers: { "X-Init-Data": initData } };
+  const opts = { headers: initData ? { "X-Init-Data": initData } : { "X-Web-Token": webToken } };
   if (body !== undefined) {
     opts.method = "POST";
     opts.headers["Content-Type"] = "application/json";
@@ -1436,6 +1515,7 @@ async function api(path, body) {
   const res = await fetch(path, opts);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (data.error === "web_expired" && WEB) webGone("web_expired");
     const known = data.error && (I18N[lang][data.error] || I18N.en[data.error]);
     throw new Error(known ? T(data.error, { id: data.id }) : data.message || T("server_error", { s: res.status }));
   }
@@ -1501,7 +1581,10 @@ function playlistCover(pl, cls = "") {
 function setBlurBg(el, thumb, seed) {
   el.style.background = thumb ? `center/cover no-repeat url("${thumb}")` : gradient(seed);
 }
-function userAvatar(el) { paintCover(el, tgUser && tgUser.photo_url, userName, userName); }
+function userAvatar(el) {
+  const name = userName || (me && me.name) || "";
+  paintCover(el, tgUser && tgUser.photo_url, name, name);
+}
 
 // ================================================================ rânduri
 function songRow(song, { onClick, right, list, listName }) {
@@ -2357,6 +2440,8 @@ let actx = null, nodes = null;
 
 // Graful: fiecare <audio> → câștigul lui (pentru crossfade) → bas → medii → înalte → volum general.
 function ensureAudioGraph() {
+  // În browser NU: iOS oprește AudioContext-ul când pagina trece în fundal → muzica s-ar opri.
+  if (WEB) return;
   if (actx) { if (actx.state === "suspended") actx.resume(); return; }
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -2501,7 +2586,10 @@ function openSoundSheet() {
     fillSlider(xs);
     xs.oninput = () => { sound.xfade = Number(xs.value); fillSlider(xs); showX(); applySound(); };
     xr.append(xs);
-    body.append(h1, presets, bands, h2, vr, h3, rates, h4, xr);
+    if (WEB) {
+      const note = document.createElement("p"); note.className = "web-only"; note.textContent = T("web_sound_note");
+      body.append(h2, vr, h3, rates, note);
+    } else body.append(h1, presets, bands, h2, vr, h3, rates, h4, xr);
   };
   draw();
   openSheet({ title: T("sound"), body });
@@ -2705,6 +2793,8 @@ function stopEl(el) {
   rampEl(el, 1);
 }
 function preloadNext() {
+  // În browser un singur element: iOS lasă în fundal doar elementul care deja cântă să treacă la piesa următoare.
+  if (WEB) return;
   const next = peekNext();
   const el = otherEl();
   if (!next || next.pending || el === fadingEl || (pre && pre.song === next && pre.el === el)) return;
@@ -2901,6 +2991,7 @@ function drawQueue() {
   const upcoming = queue.slice(qi + 1);
   const bgBtn = document.createElement("button");
   bgBtn.className = "pill accent q-bg";
+  bgBtn.hidden = WEB;
   bgBtn.textContent = T("bg_listen_full");
   bgBtn.onclick = () => { popBack(); listenInBackground(); };
   body.append(bgBtn);
@@ -3086,7 +3177,7 @@ $("npShuffle").onclick = toggleShuffle;
 $("npRepeat").onclick = cycleRepeat;
 $("npClose").onclick = () => popBack();
 $("npSend").onclick = () => current && sendToChat(current);
-$("npBg").onclick = () => listenInBackground();
+$("npListenBg").onclick = () => listenInBackground();
 
 // ---------------- „Ascultă în fundal”: Mini App se oprește când e închisă / în fundal (limită Telegram),
 // dar playerul nativ Telegram cântă mesajele audio din chat în fundal → trimitem toată coada în chat.
@@ -3329,6 +3420,106 @@ if (tg8 && typeof tg.addToHomeScreen === "function") {
   tg.onEvent("homeScreenAdded", () => { hapticOk(); toast(T("home_done")); paintHomeRow(); });
 }
 
+// ================================================================ playerul în browser: link personal + dispozitive
+if (WEB) $("npListenBg").hidden = true;
+function paintWebTexts() {
+  $("webNote").textContent = WEB ? T("web_note_in")
+    : T("web_note") + (me && me.fixed_url === false ? " " + T("web_note_tunnel") : "");
+  $("webOpen").hidden = WEB;
+  $("webCopy").hidden = WEB;
+  $("webLogout").hidden = !WEB;
+}
+function webGone(key) {
+  forgetWebToken();
+  if (es) { try { es.close(); } catch (e) {} }
+  audio.pause();
+  showTab("songs");
+  showFatal(T(key));
+}
+async function newWebLink() {
+  const d = await api("api/web_link", {});
+  return location.origin + location.pathname + "#t=" + d.token;
+}
+$("webOpen").onclick = async () => {
+  haptic("medium");
+  $("webOpen").disabled = true;
+  try {
+    const link = await newWebLink();
+    if (tg && tg.openLink && initData) tg.openLink(link); else window.open(link, "_blank");
+    toast(T("web_open_hint"), 6000);
+    loadWebDevices();
+  } catch (e) { toast(e.message); } finally { $("webOpen").disabled = false; }
+};
+$("webCopy").onclick = async () => {
+  haptic();
+  try {
+    const link = await newWebLink();
+    try { await navigator.clipboard.writeText(link); toast(T("web_copied"), 3500); }
+    catch (e) {
+      // după un apel la server, unele webview-uri nu mai permit copierea automată → linkul, gata selectat
+      const body = document.createElement("div");
+      body.className = "sound";
+      const p = document.createElement("p"); p.className = "web-only"; p.textContent = T("web_copy_manual");
+      const inp = document.createElement("input"); inp.className = "web-link"; inp.readOnly = true; inp.value = link;
+      inp.onfocus = () => inp.select();
+      body.append(p, inp);
+      openSheet({ title: T("web_copy"), body });
+      setTimeout(() => { inp.focus(); inp.select(); }, 350);
+    }
+    loadWebDevices();
+  } catch (e) { toast(e.message); }
+};
+$("webLogout").onclick = () => {
+  confirmBox(T("web_logout") + "?", async (ok) => {
+    if (!ok) return;
+    try {
+      const d = await api("api/web_sessions");
+      const cur = d.sessions.find((x) => x.current);
+      if (cur) await api("api/web_sessions/revoke", { id: cur.id });
+    } catch (e) {}
+    webGone("web_logged_out");
+  });
+};
+async function loadWebDevices() {
+  let d;
+  try { d = await api("api/web_sessions"); } catch (e) { return; }
+  const ul = $("webDevices");
+  ul.replaceChildren();
+  ul.hidden = $("webDevTitle").hidden = !d.sessions.length;
+  for (const sItem of d.sessions) {
+    const li = document.createElement("li");
+    li.className = "inv-row";
+    const dot = document.createElement("div");
+    dot.className = "ic-dot";
+    dot.textContent = /iPhone|Android/.test(sItem.device || "") ? "📱" : /iPad/.test(sItem.device || "") ? "📲" : "💻";
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const b = document.createElement("b");
+    b.textContent = sItem.device || "?";
+    if (sItem.current) {
+      const tag = document.createElement("span"); tag.className = "web-tag"; tag.textContent = T("web_this");
+      b.append(tag);
+    }
+    const sub = document.createElement("span");
+    sub.textContent = T("web_last", { d: sqlDate(sItem.last_used_at).toLocaleDateString(lang, { day: "numeric", month: "short" }) });
+    meta.append(b, sub);
+    const r = document.createElement("button");
+    r.className = "revoke";
+    r.textContent = T("web_disconnect");
+    r.onclick = () => confirmBox(T("web_disconnect_q", { d: sItem.device || "?" }), async (ok) => {
+      if (!ok) return;
+      haptic();
+      try {
+        await api("api/web_sessions/revoke", { id: sItem.id });
+        if (sItem.current) return webGone("web_logged_out");
+        loadWebDevices();
+      } catch (e) { toast(e.message); }
+    });
+    li.append(dot, meta, r);
+    ul.append(li);
+  }
+}
+
 // ================================================================ distribuirea unui playlist
 function playlistLink(id) {
   const bot = me && me.bot_username;
@@ -3477,7 +3668,7 @@ function connectEvents() {
   if (!initData || !window.EventSource) return startFallback();
   clearTimeout(reconnectTimer);
   if (es) es.close();
-  es = new EventSource("api/events?init=" + encodeURIComponent(initData));
+  es = new EventSource(WEB ? "api/events?wt=" + encodeURIComponent(webToken) : "api/events?init=" + encodeURIComponent(initData));
   es.onopen = () => {
     stopFallback();
     reconnectDelay = 5000;
@@ -3542,8 +3733,10 @@ function renderProfile() {
   renderThemes();
   paintHomeRow();
   userAvatar($("pAvatar"));
-  $("pName").textContent = userName;
-  $("pUser").textContent = tgUser && tgUser.username ? "@" + tgUser.username : "";
+  $("pName").textContent = userName || (me && me.name) || "";
+  const uname = (tgUser && tgUser.username) || (me && me.username);
+  $("pUser").textContent = uname ? "@" + uname : "";
+  paintWebTexts();
   $("pId").textContent = (me && me.id) || (tgUser && tgUser.id) || "–";
   $("sAdded").textContent = me ? me.added : "–";
   $("sTotal").textContent = me ? me.total : "–";
@@ -3785,6 +3978,7 @@ function showTab(name) {
   if (name === "profile") {
     renderProfile();
     api("api/me").then((d) => { me = d; renderProfile(); }).catch(() => {});
+    loadWebDevices();
     if (!playlists) loadPlaylists().then(renderProfile);
   }
 }
@@ -3795,7 +3989,7 @@ for (const b of document.querySelectorAll("nav#tabs button")) b.onclick = () => 
   renderIcons();
   applyTexts();
   paintVolume();
-  if (!initData) return showFatal(T("open_in_tg"));
+  if (!initData && !webToken) return showFatal(T("open_in_tg"));
   try { me = await api("api/me"); } catch (e) { return showFatal(e.message); }
   if (me.theme && me.theme !== theme) applyTheme(me.theme);
   if (!me.lang) return showLangPicker();
