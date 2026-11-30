@@ -499,8 +499,6 @@
   .q-list li.dragging { background: var(--soft); box-shadow: 0 8px 24px rgba(0,0,0,.25); z-index: 2; }
   .q-list li.dragging .grip { cursor: grabbing; color: var(--accent); }
   .q-empty { text-align: center; color: var(--hint); padding: 18px; font-size: 14px; }
-  #npSleep.on .ii { background: var(--accent-soft); color: var(--accent); }
-  #npSleepLbl { font-variant-numeric: tabular-nums; }
 
   /* ---------- versuri ---------- */
   #lyr { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; background: var(--bg);
@@ -835,7 +833,6 @@
       <button id="npLyrics"><span class="ii" data-ic="lyrics"></span><span data-i="lyrics"></span></button>
       <button id="npSound"><span class="ii" data-ic="sliders"></span><span data-i="sound"></span></button>
       <button id="npQueue"><span class="ii" data-ic="queue"></span><span data-i="up_next"></span></button>
-      <button id="npSleep"><span class="ii" data-ic="moon"></span><span id="npSleepLbl" data-i="sleep"></span></button>
       <button id="npSend"><span class="ii" data-ic="send"></span><span data-i="to_chat"></span></button>
       <button id="npBg"><span class="ii" data-ic="headphones"></span><span data-i="bg_listen"></span></button>
     </div>
@@ -1033,9 +1030,6 @@ const I18N = {
     lyrics_instrumental: "Piesă instrumentală — fără versuri.", lyrics_failed: "Nu pot lua versurile acum. Încearcă mai târziu.",
     up_next: "Urmează", queue_title: "Coada de redare", now_playing: "Se redă acum", queue_empty: "Nu mai urmează nimic.",
     play_next: "Redă următoarea", add_queue: "Adaugă în coadă", queued_next: "Urmează după piesa curentă", queued: "Adăugată în coadă",
-    sleep: "Somn", sleep_title: "Timer de somn", sleep_min: "{n} min", sleep_track: "La sfârșitul piesei",
-    sleep_end_short: "Final piesă", sleep_off: "Oprește timerul", sleep_set: "Muzica se oprește în {n} min",
-    sleep_set_track: "Muzica se oprește la sfârșitul piesei", sleep_cancelled: "Timer oprit",
     crossfade: "Trecere între piese", crossfade_off: "Oprită",
     share: "Distribuie", share_text: "Ascultă playlistul „{t}”", link_copied: "Linkul a fost copiat",
     share_private: "Playlistul e privat. Îl fac public, ca să-l poată deschide cei care primesc linkul?",
@@ -1125,9 +1119,6 @@ const I18N = {
     lyrics_instrumental: "Instrumental — no lyrics.", lyrics_failed: "Can't load the lyrics right now. Try again later.",
     up_next: "Up next", queue_title: "Queue", now_playing: "Now playing", queue_empty: "Nothing else is queued.",
     play_next: "Play next", add_queue: "Add to queue", queued_next: "Plays after the current song", queued: "Added to queue",
-    sleep: "Sleep", sleep_title: "Sleep timer", sleep_min: "{n} minutes", sleep_track: "End of song",
-    sleep_end_short: "End of song", sleep_off: "Turn off timer", sleep_set: "Music stops in {n} minutes",
-    sleep_set_track: "Music stops at the end of this song", sleep_cancelled: "Timer off",
     crossfade: "Crossfade", crossfade_off: "Off",
     share: "Share", share_text: "Listen to the playlist “{t}”", link_copied: "Link copied",
     share_private: "This playlist is private. Make it public so people with the link can open it?",
@@ -1217,9 +1208,6 @@ const I18N = {
     lyrics_instrumental: "Инструментал — без слов.", lyrics_failed: "Не удаётся загрузить текст. Попробуй позже.",
     up_next: "Далее", queue_title: "Очередь", now_playing: "Сейчас играет", queue_empty: "Больше ничего нет в очереди.",
     play_next: "Играть следующей", add_queue: "Добавить в очередь", queued_next: "Заиграет после текущей", queued: "Добавлено в очередь",
-    sleep: "Сон", sleep_title: "Таймер сна", sleep_min: "{n} минут", sleep_track: "В конце трека",
-    sleep_end_short: "Конец трека", sleep_off: "Выключить таймер", sleep_set: "Музыка остановится через {n} минут",
-    sleep_set_track: "Музыка остановится в конце трека", sleep_cancelled: "Таймер выключен",
     crossfade: "Плавный переход", crossfade_off: "Выкл.",
     share: "Поделиться", share_text: "Послушай плейлист «{t}»", link_copied: "Ссылка скопирована",
     share_private: "Плейлист приватный. Сделать его публичным, чтобы его могли открыть по ссылке?",
@@ -2476,7 +2464,7 @@ function play(song, list, listName) {
 
 // Piesa care urmează automat (null = nu știm sigur: repetă piesa, timer „la final”, shuffle reamestecat la capăt).
 function peekNext() {
-  if (!current || repeat === "one" || sleepTimer.mode === "track") return null;
+  if (!current || repeat === "one") return null;
   if (qi + 1 < queue.length) return queue[qi + 1];
   if (repeat === "all" && !shuffle && queue.length) return queue[0];
   return null;
@@ -2689,7 +2677,6 @@ function stopPlayer() {
   for (const p of players) stopEl(p);
   pre = null; fadingEl = null; current = null;
   queue = []; ordered = []; qi = -1; queueSource = null;
-  cancelSleep();
   applyColor(null);
   $("mini").classList.remove("show"); document.body.classList.remove("has-player"); closeNp();
   markPlaying();
@@ -2736,7 +2723,6 @@ function cycleRepeat() {
 onAudio("play", () => { markPlaying(); updatePosition(true); });
 onAudio("pause", () => { markPlaying(); updatePosition(true); saveState(); });
 onAudio("ended", () => {
-  if (sleepTimer.mode === "track") return finishSleep();
   if (repeat === "one") { audio.currentTime = 0; audio.play().catch(() => {}); return; }
   step(1, true);
 });
@@ -2871,81 +2857,6 @@ function enableDrag(ul, onDrop) {
   ul.addEventListener("pointercancel", end);
 }
 $("npQueue").onclick = openQueue;
-
-// ---------------- timer de somn: 15/30/45/60 min sau la sfârșitul piesei; volumul scade lin ~10 s
-const SLEEP_FADE = 10;
-const sleepTimer = { mode: null, minutes: 0, until: 0, tick: null, fading: false, fadeIv: null, fadeTo: null };
-function openSleepSheet() {
-  const items = [15, 30, 45, 60].map((m) => ({
-    ic: "moon", text: T("sleep_min", { n: m }), tick: sleepTimer.mode === "min" && sleepTimer.minutes === m,
-    run: () => setSleep(m),
-  }));
-  items.push({ ic: "music", text: T("sleep_track"), tick: sleepTimer.mode === "track", run: () => setSleep("track") });
-  if (sleepTimer.mode) {
-    items.push({ ic: "x", text: T("sleep_off"), danger: true, run: () => { cancelSleep(); toast(T("sleep_cancelled")); } });
-  }
-  openSheet({ title: T("sleep_title"), items });
-}
-function setSleep(m) {
-  cancelSleep();
-  if (m === "track") {
-    sleepTimer.mode = "track";
-    dropPreload();
-    toast(T("sleep_set_track"));
-  } else {
-    Object.assign(sleepTimer, { mode: "min", minutes: m, until: Date.now() + m * 60000 });
-    toast(T("sleep_set", { n: m }));
-  }
-  sleepTimer.tick = setInterval(sleepTick, 1000);
-  hapticOk();
-  sleepTick();
-}
-function cancelSleep() {
-  clearInterval(sleepTimer.tick);
-  if (sleepTimer.fading) {
-    clearInterval(sleepTimer.fadeIv);
-    clearTimeout(sleepTimer.fadeTo);
-    applySound();                              // volumul revine la normal
-  }
-  Object.assign(sleepTimer, { mode: null, minutes: 0, until: 0, tick: null, fading: false, fadeIv: null, fadeTo: null });
-  paintSleep();
-}
-function paintSleep() {
-  $("npSleep").classList.toggle("on", !!sleepTimer.mode);
-  const lbl = $("npSleepLbl");
-  if (sleepTimer.mode === "min") lbl.textContent = fmt(Math.max(0, (sleepTimer.until - Date.now()) / 1000));
-  else if (sleepTimer.mode === "track") lbl.textContent = T("sleep_end_short");
-  else lbl.textContent = T("sleep");
-}
-function sleepTick() {
-  paintSleep();
-  if (!sleepTimer.mode || sleepTimer.fading) return;
-  const left = sleepTimer.mode === "min"
-    ? (sleepTimer.until - Date.now()) / 1000
-    : (isFinite(audio.duration) && !audio.paused ? audio.duration - audio.currentTime : Infinity);
-  if (left <= SLEEP_FADE) startSleepFade(Math.max(0.5, left));
-}
-function startSleepFade(secs) {
-  sleepTimer.fading = true;
-  if (nodes) {
-    const g = nodes.gain.gain, t = actx.currentTime;
-    g.cancelScheduledValues(t);
-    g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(0, t + secs);
-  } else {
-    const start = audio.volume, t0 = Date.now();
-    sleepTimer.fadeIv = setInterval(() => {
-      const k = Math.min(1, (Date.now() - t0) / (secs * 1000));
-      for (const p of players) p.volume = start * (1 - k);
-    }, 200);
-  }
-  sleepTimer.fadeTo = setTimeout(finishSleep, secs * 1000);
-}
-function finishSleep() {
-  for (const p of players) p.pause();
-  cancelSleep();
-}
-$("npSleep").onclick = openSleepSheet;
 
 // ---------------- ecranul blocat / căști: poziția și butoanele (MediaSession)
 let lastPosUpdate = 0;
