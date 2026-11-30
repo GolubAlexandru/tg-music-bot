@@ -761,7 +761,7 @@
       <li id="statsBtn"><span class="flag">📊</span><span class="name" data-i="st_open"></span></li>
       <li id="invitesBtn"><span class="flag">👥</span><span class="name" data-i="inv_open"></span></li>
     </ul>
-    <div class="section-title" data-i="web_title" style="margin-left:4px"></div>
+    <div class="section-title" id="webTitle" data-i="web_title" style="margin-left:4px"></div>
     <div class="web-box" id="webBox">
       <div class="inv-note" id="webNote"></div>
       <button class="pill accent inv-send" id="webOpen" data-i="web_open"></button>
@@ -1431,6 +1431,9 @@ if (!initData) {
   }
 }
 const WEB = !initData && !!webToken;
+// Doar iOS oprește Mini App-ul în fundal; pe Android Telegram cântă mai departe → butonul Safari doar pe iPhone/iPad.
+const IOS = (tg && tg.platform === "ios") || /iPhone|iPad|iPod/.test(navigator.userAgent)
+  || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 if (WEB) document.documentElement.classList.add("web");
 function forgetWebToken() {
   webToken = "";
@@ -1468,6 +1471,10 @@ let queue = [], ordered = [], qi = -1, queueSource = null, queueName = "", curre
 let shuffle = false, repeat = "off";
 let tab = "songs";
 
+
+// jurnal în consolă, oprit implicit; pornit cu localStorage.debug = "1"
+const DEBUG = (() => { try { return localStorage.getItem("debug") === "1"; } catch (e) { return false; } })();
+function log(...args) { if (DEBUG) console.log(...args); }
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -2599,12 +2606,14 @@ $("npSound").onclick = openSoundSheet;
 // ================================================================ player
 const fmt = (s) => !isFinite(s) ? "0:00" : Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 
+let shownPaused = true;
 function markPlaying() {
   for (const li of document.querySelectorAll("#list li, #plSongs li, #onlineList li, #topList li")) {
     const on = current && Number(li.dataset.id) === current.id;
     li.classList.toggle("playing", !!on);
     li.classList.toggle("paused", !!on && audio.paused);
   }
+  shownPaused = audio.paused;
   const icn = audio.paused ? "play" : "pause";
   setIcon($("miniPlay"), icn);
   setIcon($("npPlay"), icn);
@@ -2920,6 +2929,7 @@ function cycleRepeat() {
 }
 
 onAudio("play", () => { markPlaying(); updatePosition(true); });
+onAudio("playing", () => markPlaying());
 onAudio("pause", () => { markPlaying(); updatePosition(true); saveState(); });
 onAudio("ended", () => {
   if (repeat === "one") { audio.currentTime = 0; audio.play().catch(() => {}); return; }
@@ -3119,7 +3129,34 @@ function saveState(force = false) {
   if (cloud) { try { cloud.setItem(STATE_KEY, json, () => {}); } catch (e) {} }
 }
 window.addEventListener("pagehide", () => saveState(true));
-document.addEventListener("visibilitychange", () => { if (document.hidden) saveState(true); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveState(true); else syncPlayback("visible"); });
+
+// ---------------- sincronizare la revenire: în fundal (Android) WebView-ul poate pierde evenimentele
+// play/pause sau trecerea la piesa următoare, iar playerul ar arăta „oprit” deși sunetul merge.
+// Starea se recitește din elementele <audio> reale, nu din evenimente.
+function syncPlayback(reason) {
+  if (!current) return;
+  const other = otherEl();
+  if (audio.paused && !other.paused && other.getAttribute("src") && other !== fadingEl) {
+    // cântă celălalt element (piesa următoare a pornit în fundal) → el devine cel activ
+    log("[FIX] sync: elementul activ era oprit, celălalt cântă → schimb", reason);
+    audio = other;
+    const song = queue.find((x) => x && x.src === other.getAttribute("src"));
+    if (song && song !== current) { current = song; qi = queue.indexOf(song); renderNowPlaying(song); }
+  }
+  if (audio.paused !== shownPaused) log("[FIX] sync: afișat", shownPaused ? "oprit" : "cântă", "→ real", audio.paused ? "oprit" : "cântă", reason);
+  markPlaying();
+  const d = audio.duration, c = audio.currentTime;
+  $("npCur").textContent = fmt(c);
+  $("npDur").textContent = fmt(d);
+  if (d) { $("miniBar").style.width = (c / d) * 100 + "%"; $("npSeek").value = (c / d) * 1000; fillSlider($("npSeek")); }
+  updatePosition(true);
+}
+window.addEventListener("focus", () => syncPlayback("focus"));
+window.addEventListener("pageshow", () => syncPlayback("pageshow"));
+if (tg && tg.onEvent) { try { tg.onEvent("activated", () => syncPlayback("activated")); } catch (e) {} }
+// plasă de siguranță cât aplicația e deschisă: iconița urmează mereu starea reală
+setInterval(() => { if (!document.hidden && current && audio.paused !== shownPaused) syncPlayback("interval"); }, 1500);
 
 function readState() {
   let local = null;
@@ -3423,6 +3460,9 @@ if (tg8 && typeof tg.addToHomeScreen === "function") {
 // ================================================================ playerul în browser: link personal + dispozitive
 if (WEB) $("npListenBg").hidden = true;
 function paintWebTexts() {
+  const show = WEB || IOS;
+  $("webTitle").hidden = $("webBox").hidden = !show;
+  if (!show) return;
   $("webNote").textContent = WEB ? T("web_note_in")
     : T("web_note") + (me && me.fixed_url === false ? " " + T("web_note_tunnel") : "");
   $("webOpen").hidden = WEB;

@@ -34,3 +34,69 @@ def test_screen_fits(tmp_path, screen, viewport, safari):
 def test_sleep_timer_is_gone():
     html = ui_matrix.INDEX.read_text(encoding="utf-8")
     assert "npSleep" not in html and "sleepTimer" not in html and "sleep_" not in html
+
+
+def _probe(tmp_path, action, probe, safari=False, tg_extra=""):
+    page = tmp_path / "probe.html"
+    page.write_text(ui_matrix.build_page(action, safari, tg_extra, probe), encoding="utf-8")
+    res = ui_matrix.run(ui_matrix.find_chrome(), page, ui_matrix.VIEWPORTS["iphone-14"], None)
+    assert "value" in res, res
+    return res["value"]
+
+
+# Sunetul pornește/continuă fără ca pagina să primească evenimentul (Android, aplicația în fundal):
+# la revenire, playerul trebuie să arate „cântă”, nu „oprit”.
+_SILENT_PLAY = """
+  Object.defineProperty(HTMLMediaElement.prototype, "paused", { configurable: true,
+    get() { return this.__fakePaused !== false; } });
+  const s = window.__songs[0]; play(s, window.__songs, "Test");
+  setTimeout(() => {
+    for (const el of document.querySelectorAll("audio")) el.dispatchEvent(new Event("pause"));
+    document.getElementById("audio").__fakePaused = false;      // cântă, dar fără eveniment „play”
+    openNp();
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, 300);
+"""
+
+
+def test_returning_to_app_shows_playing_state(tmp_path):
+    shown = _probe(tmp_path, _SILENT_PLAY,
+                   'return document.getElementById("np").classList.contains("paused") ? "paused" : "playing";')
+    assert shown == "playing"
+
+
+# Butonul „Deschide în Safari” are sens doar pe iPhone / iPad (pe Android Telegram cântă și în fundal)
+_WEB_BOX = 'showTab("profile");'
+_WEB_VISIBLE = 'return !document.getElementById("webBox").hidden && !document.getElementById("webTitle").hidden;'
+
+
+def test_safari_button_hidden_on_android(tmp_path):
+    assert _probe(tmp_path, _WEB_BOX, _WEB_VISIBLE, tg_extra='platform: "android"') is False
+
+
+def test_safari_button_shown_on_iphone(tmp_path):
+    assert _probe(tmp_path, _WEB_BOX, _WEB_VISIBLE, tg_extra='platform: "ios"') is True
+
+
+def test_web_box_shown_inside_safari(tmp_path):
+    assert _probe(tmp_path, _WEB_BOX, 'return !document.getElementById("webBox").hidden;', safari=True) is True
+
+
+def test_returning_to_app_follows_next_song_started_in_background(tmp_path):
+    action = """
+  Object.defineProperty(HTMLMediaElement.prototype, "paused", { configurable: true,
+    get() { return this.__fakePaused !== false; } });
+  window.__songs[1].src = "data:audio/mpeg,2";
+  const s = window.__songs[0]; play(s, window.__songs, "Test");
+  setTimeout(() => {
+    const a2 = document.getElementById("audio2");
+    a2.setAttribute("src", "data:audio/mpeg,2");
+    a2.__fakePaused = false;                                   // piesa următoare cântă pe celălalt element
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, 300);
+"""
+    title = _probe(tmp_path, action,
+                   'return [document.getElementById("npTitle").textContent, document.getElementById("np").classList.contains("paused")];')
+    assert title == ["Nightcall (Extended Version With A Very Long Title) 2", False]

@@ -115,7 +115,8 @@ def find_chrome() -> str | None:
     return None
 
 
-def build_page(action: str, safari: bool = False) -> str:
+def build_page(action: str, safari: bool = False, tg_extra: str = "", probe: str | None = None) -> str:
+    """`probe`: expresie JS evaluată după acțiune; rezultatul ei înlocuiește măsurătorile (vezi run)."""
     html = INDEX.read_text(encoding="utf-8")
     html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', "")
     tg = "" if safari else """
@@ -123,7 +124,9 @@ window.Telegram = { WebApp: { initData: "fake", initDataUnsafe: { user: { id: 1,
   ready(){}, expand(){}, setHeaderColor(){}, setBackgroundColor(){}, setBottomBarColor(){}, disableVerticalSwipes(){},
   isVersionAtLeast(){ return true; }, BackButton: { show(){}, hide(){}, onClick(){} },
   HapticFeedback: { impactOccurred(){}, notificationOccurred(){} }, openTelegramLink(){}, openLink(){},
-  enableClosingConfirmation(){}, disableClosingConfirmation(){} } };"""
+  enableClosingConfirmation(){}, disableClosingConfirmation(){}, onEvent(){}, %EXTRA% } };""".replace("%EXTRA%", tg_extra)
+    measure = MEASURE if probe is None else (
+        'parent.postMessage("__uimatrix" + JSON.stringify({ value: (() => { ' + probe + ' })() }), "*");')
     stub = f"""<style>*, *::before, *::after {{ transition: none !important; animation: none !important; }}</style><script>
 try {{ localStorage.setItem("theme", "telegram"); {'localStorage.setItem("webToken", "fake");' if safari else ''} }} catch (e) {{}}
 {tg}
@@ -136,7 +139,7 @@ window.fetch = async (path) => {{
 window.EventSource = function () {{ return {{ addEventListener(){{}}, close(){{}} }}; }};
 HTMLMediaElement.prototype.play = function () {{ return Promise.resolve(); }};
 setTimeout(() => {{ try {{ {action} }} catch (e) {{ document.title = "ERR " + e; }} }}, 500);
-setTimeout(() => {{ {MEASURE} }}, 3000);
+setTimeout(() => {{ {measure} }}, 3000);
 </script>"""
     return html.replace("<head>", "<head>" + stub, 1)
 
