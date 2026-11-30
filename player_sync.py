@@ -6,6 +6,10 @@ ID aleator (iid) și își anunță starea (piesa, pornit/oprit, poziția). Serv
 trimite celorlalte ferestre ale aceluiași utilizator prin /api/events („player”). O fereastră nouă primește
 la conectare starea celorlalte. Comenzile (pauză, următoarea…) merg tot prin server („player_cmd”).
 
+Prin tunelul Cloudflare gratuit conexiunea live (SSE) nu livrează nimic (răspunsul stă în buffer),
+deci ferestrele întreabă și singure, la câteva secunde (GET /api/player): primesc stările celorlalte și
+comenzile adresate lor (păstrate aici până le iau; fiecare are un id, ca să nu fie executată de două ori).
+
 Nimic nu se scrie în bază: la repornirea botului starea se pierde, iar ferestrele o retrimit.
 """
 
@@ -21,7 +25,12 @@ IID_RE = re.compile(r"^[A-Za-z0-9]{8,32}$")
 COMMANDS = ("play", "pause", "next", "prev", "seek")
 STALE = 30 * 60          # o stare neactualizată de 30 min nu se mai arată ferestrelor noi
 
+CMD_TTL = 60             # o comandă neluată în 60 s se aruncă
+CMD_MAX = 20
+
 _states: dict[int, dict[str, dict]] = {}
+_cmds: dict[int, dict[str, list[dict]]] = {}
+_cmd_seq = 0
 
 
 def valid_iid(iid) -> bool:
@@ -82,12 +91,25 @@ def others(user_id: int, iid: str | None) -> list[dict]:
 
 
 def command(user_id: int, to: str, cmd: str, pos=None) -> None:
-    data = {"to": to, "cmd": cmd}
+    global _cmd_seq
+    _cmd_seq += 1
+    data = {"id": _cmd_seq, "to": to, "cmd": cmd, "at": time.time()}
     if cmd == "seek":
         data["pos"] = _num(pos, 0, 24 * 3600) or 0.0
     log.info("Comandă player %s → %s: %s", user_id, to[:4], cmd)
+    queue = _cmds.setdefault(user_id, {}).setdefault(to, [])
+    queue.append(data)
+    del queue[:-CMD_MAX]
     events.bus.publish(user_id, "player_cmd", data)
+
+
+def take_cmds(user_id: int, iid: str) -> list[dict]:
+    """Comenzile pentru fereastra `iid` (și le scoate din coadă)."""
+    queue = _cmds.get(user_id, {}).pop(iid, [])
+    now = time.time()
+    return [c for c in queue if now - c["at"] < CMD_TTL]
 
 
 def reset() -> None:
     _states.clear()
+    _cmds.clear()

@@ -52,7 +52,7 @@ def test_new_window_gets_state_of_playing_window_and_commands_reach_it(rdb):  # 
         async with http.post(base + "/api/player/cmd", headers=tg, json={"to": "windowAAA1", "cmd": "pause"}) as r:
             assert r.status == 200
         got = await _read_events(a, 2)              # propria stare + comanda
-        assert ("player_cmd", {"to": "windowAAA1", "cmd": "pause"}) in got
+        assert ("player_cmd", "windowAAA1", "pause") in [(n, d.get("to"), d.get("cmd")) for n, d in got]
         # A se închide (pagehide anunță „fără piesă”) → B iese din modul „altă fereastră”
         async with http.post(base + "/api/player", headers=tg, json={"iid": "windowAAA1", "song": None}) as r:
             assert r.status == 200
@@ -97,3 +97,25 @@ def test_song_fields_are_trimmed_and_no_song_means_not_playing():
     assert st["pos"] == 0.0 and st["dur"] is None
     st = player_sync.update(MEMBER, "windowAAA1", {"song": None, "playing": True})
     assert st["playing"] is False
+
+
+def test_poll_returns_other_windows_and_commands_once(rdb):  # noqa: F811
+    async def scenario(http, base):
+        tg = {"X-Init-Data": _init_data(MEMBER)}
+        await http.post(base + "/api/player", headers=tg, json={"iid": "windowAAA1", "song": SONG, "playing": True})
+        async with http.get(base + "/api/player", headers=tg, params={"iid": "windowBBB2"}) as r:
+            b = await r.json()
+        await http.post(base + "/api/player/cmd", headers=tg, json={"to": "windowAAA1", "cmd": "next"})
+        async with http.get(base + "/api/player", headers=tg, params={"iid": "windowAAA1"}) as r:
+            a1 = await r.json()
+        async with http.get(base + "/api/player", headers=tg, params={"iid": "windowAAA1"}) as r:
+            a2 = await r.json()
+        async with http.get(base + "/api/player", headers=tg, params={"iid": "bad!"}) as r:
+            bad = r.status
+        return b, a1, a2, bad
+
+    b, a1, a2, bad = _run(rdb, scenario)
+    assert [s["iid"] for s in b["others"]] == ["windowAAA1"] and b["cmds"] == []
+    assert a1["others"] == [] and [(c["to"], c["cmd"]) for c in a1["cmds"]] == [("windowAAA1", "next")]
+    assert a2["cmds"] == []                      # o comandă se livrează o singură dată
+    assert bad == 400

@@ -435,6 +435,14 @@ class MusicWebApp:
         player_sync.update(request["user_id"], body["iid"], body)
         return web.json_response({"ok": True})
 
+    async def player_poll(self, request: web.Request) -> web.Response:
+        """Ce cântă celelalte ferestre + comenzile pentru fereastra asta (merge și unde SSE nu ajunge)."""
+        iid = request.query.get("iid")
+        if not player_sync.valid_iid(iid):
+            return web.json_response({"error": "bad_request"}, status=400)
+        uid = request["user_id"]
+        return web.json_response({"others": player_sync.others(uid, iid), "cmds": player_sync.take_cmds(uid, iid)})
+
     async def player_cmd(self, request: web.Request) -> web.Response:
         body = await self._body(request)
         if not player_sync.valid_iid(body.get("to")) or body.get("cmd") not in player_sync.COMMANDS:
@@ -839,6 +847,7 @@ class MusicWebApp:
         app.router.add_post("/api/invites", self.invites_create)
         app.router.add_post("/api/invites/revoke", self.invites_revoke)
         app.router.add_post("/api/player", self.player_state)
+        app.router.add_get("/api/player", self.player_poll)
         app.router.add_post("/api/player/cmd", self.player_cmd)
         app.router.add_post("/api/web_link", self.web_link)
         app.router.add_get("/api/web_sessions", self.web_sessions_list)

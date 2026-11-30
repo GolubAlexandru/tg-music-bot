@@ -3219,8 +3219,10 @@ function paintRemoteTime() {
   if (d) { $("miniBar").style.width = (c / d) * 100 + "%"; if (!seeking) { $("npSeek").value = (c / d) * 1000; fillSlider($("npSeek")); } }
 }
 setInterval(paintRemoteTime, 1000);
+const seenCmds = new Set();
 function onRemoteCmd(d) {
   if (!d || d.to !== IID || !current) return;
+  if (d.id != null) { if (seenCmds.has(d.id)) return; seenCmds.add(d.id); }   // vine și prin SSE, și prin interogare
   log("[FIX] comandă primită", d.cmd);
   if (d.cmd === "pause") audio.pause();
   else if (d.cmd === "play") { ensureAudioGraph(); audio.play().catch(() => {}); }
@@ -3229,6 +3231,22 @@ function onRemoteCmd(d) {
   else if (d.cmd === "seek" && typeof d.pos === "number") seekTo(d.pos);
   reportPlayer(true);
 }
+// Prin tunelul gratuit SSE nu livrează nimic → întrebăm și noi serverul, la 3 s (cât fereastra e vizibilă
+// sau cât cântă — ca să primească și comenzile când e în fundal).
+let polling = false;
+async function pollPlayer() {
+  if (polling || (!initData && !WEB)) return;
+  polling = true;
+  try {
+    const d = await api("api/player?iid=" + IID);
+    const others = d.others || [];
+    for (const st of others) onRemotePlayer(st);
+    if (remote && !others.some((st) => st.iid === remote.iid)) leaveRemote();   // fereastra aceea s-a închis
+    for (const c of d.cmds || []) onRemoteCmd(c);
+  } catch (e) {} finally { polling = false; }
+}
+setInterval(() => { if (!document.hidden || (current && !audio.paused)) pollPlayer(); }, 3000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pollPlayer(); });
 window.addEventListener("pagehide", () => { if (!remote) fetch("api/player", { method: "POST", keepalive: true,
   headers: { "Content-Type": "application/json", ...(initData ? { "X-Init-Data": initData } : { "X-Web-Token": webToken }) },
   body: JSON.stringify({ iid: IID, song: null, playing: false }) }).catch(() => {}); });
@@ -4148,6 +4166,7 @@ for (const b of document.querySelectorAll("nav#tabs button")) b.onclick = () => 
   restoreState();
   openStartTarget();
   connectEvents();
+  pollPlayer();
 })();
 </script>
 </body>

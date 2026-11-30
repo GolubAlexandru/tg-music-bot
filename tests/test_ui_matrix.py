@@ -186,3 +186,19 @@ def test_window_stops_when_another_window_starts_playing(tmp_path):
 def test_events_connect_in_browser_mode_too(tmp_path):
     url = _probe(tmp_path, "", "return window.__esUrl || null;", safari=True)
     assert url and url.startswith("api/events?wt=")
+
+
+# Prin tunelul Cloudflare gratuit conexiunea live (SSE) nu livrează nimic (răspunsul stă în buffer):
+# fereastra nouă trebuie să afle ce cântă cealaltă prin cereri obișnuite (GET api/player).
+def test_new_window_learns_other_window_without_live_events(tmp_path):
+    action = """
+  FAKE["api/player"] = { others: [{ iid: "otherwin03", playing: true, pos: 61, dur: 388, started: 1,
+    song: { id: 342, title: "Army", artist: "Ellie Goulding", thumb: null } }],
+    cmds: [{ id: 7, to: "x", cmd: "pause" }] };
+  document.dispatchEvent(new Event("visibilitychange"));      // utilizatorul revine în aplicație
+"""
+    res = _probe(tmp_path, action, """
+      return [document.getElementById("npTitle").textContent,
+              document.getElementById("np").classList.contains("paused") ? "paused" : "playing",
+              window.__calls.some((c) => c.path.startsWith("api/player?iid="))];""")
+    assert res == ["Army", "playing", True]
