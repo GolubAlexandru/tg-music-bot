@@ -9,10 +9,10 @@ tests/test_router_order.py.
 
 from aiogram import Dispatcher
 
-from handlers import admin, fallback, imports, inline, library, links, media, profile
+from handlers import admin, fallback, feedback, imports, inline, library, links, media, profile
 from handlers.access import AccessMiddleware
 
-ROUTERS = (profile.router, admin.router, imports.router, library.router, links.router, media.router, inline.router,
+ROUTERS = (feedback.router, profile.router, admin.router, imports.router, library.router, links.router, media.router, inline.router,
            fallback.router)
 
 

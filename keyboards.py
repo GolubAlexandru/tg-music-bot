@@ -38,6 +38,43 @@ def app_keyboard(lang: str) -> InlineKeyboardMarkup | None:
     return kb.as_markup()
 
 
+def feedback_keyboard(lang: str) -> InlineKeyboardMarkup:
+    """🐞 Raportează un bug / 💡 Propune ceva."""
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "btn_bug"), callback_data="fb:bug")
+    kb.button(text=t(lang, "btn_idea"), callback_data="fb:idea")
+    kb.adjust(2)
+    return kb.as_markup()
+
+
+def feedback_done_keyboard(lang: str) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "fb_btn_done"), callback_data="fb:done")
+    kb.button(text=t(lang, "fb_btn_cancel"), callback_data="fb:cancel")
+    kb.adjust(2)
+    return kb.as_markup()
+
+
+def announce_keyboard(lang: str) -> InlineKeyboardMarkup:
+    """Butoanele anunțului: playerul (dacă e pornit), bug, propunere."""
+    kb = InlineKeyboardBuilder()
+    url = runtime.get_webapp_url()
+    if url:
+        kb.button(text=t(lang, "app_btn"), web_app=WebAppInfo(url=url))
+    kb.button(text=t(lang, "btn_bug"), callback_data="fb:bug")
+    kb.button(text=t(lang, "btn_idea"), callback_data="fb:idea")
+    kb.adjust(1, 2) if url else kb.adjust(2)
+    return kb.as_markup()
+
+
+def announce_confirm_keyboard(lang: str) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "announce_btn_send"), callback_data="ann:send")
+    kb.button(text=t(lang, "fb_btn_cancel"), callback_data="ann:cancel")
+    kb.adjust(2)
+    return kb.as_markup()
+
+
 def songs_keyboard(rows) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     for row in rows:

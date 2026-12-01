@@ -18,9 +18,9 @@ import config
 from access_control import Result
 from i18n import t
 import runtime
-from keyboards import lang_keyboard
+from keyboards import announce_confirm_keyboard, announce_keyboard, lang_keyboard
 from runtime import db, user_lang
-from services import updater
+from services import announce, updater
 
 log = logging.getLogger("music_bot.access")
 
@@ -189,6 +189,32 @@ async def _do_update(bot: Bot, chat_id: int, lang: str) -> None:
 async def cmd_update(message: Message, bot: Bot, lang: str) -> None:
     log.info("/update cerut de %s", message.from_user.id)
     runtime.spawn_bg(_do_update(bot, message.chat.id, lang))
+
+
+@router.message(Command("anunt", "announce"), IsAdmin())
+async def cmd_announce(message: Message, lang: str) -> None:
+    """Arată anunțul (cum îl vede fiecare) și cere confirmarea înainte de a-l trimite tuturor."""
+    await message.answer(t(lang, "announce_text"), reply_markup=announce_keyboard(lang))
+    await message.answer(t(lang, "announce_confirm", n=len(announce.recipients())),
+                         reply_markup=announce_confirm_keyboard(lang))
+
+
+@router.callback_query(F.data.in_({"ann:send", "ann:cancel"}), IsAdmin())
+async def cb_announce(callback: CallbackQuery, bot: Bot, lang: str) -> None:
+    await callback.answer()
+    with contextlib.suppress(TelegramAPIError):
+        await callback.message.edit_reply_markup(reply_markup=None)   # nu se poate apăsa de două ori
+    if callback.data == "ann:cancel":
+        await callback.message.answer(t(lang, "fb_cancelled"))
+        return
+    log.info("Anunț pornit de adminul %s", callback.from_user.id)
+    await callback.message.answer(t(lang, "announce_sending"))
+
+    async def run() -> None:
+        ok, fail = await announce.send_all(bot)
+        await bot.send_message(callback.from_user.id, t(lang, "announce_done", ok=ok, fail=fail))
+
+    runtime.spawn_bg(run())
 
 
 @router.callback_query(F.data == "upd:now", IsAdmin())

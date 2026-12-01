@@ -16,7 +16,7 @@ from services import bg_queue
 import runtime
 from formatting import format_date
 from i18n import LANGS, all_variants, t
-from keyboards import app_keyboard, lang_keyboard, main_menu
+from keyboards import app_keyboard, feedback_keyboard, lang_keyboard, main_menu
 from runtime import db
 
 log = logging.getLogger("music_bot.profile")
@@ -41,6 +41,7 @@ async def send_help(bot: Bot, chat_id: int, lang: str) -> None:
     await bot.send_message(chat_id, t(lang, "help", bot=me.username, **buttons), reply_markup=main_menu(lang))
     if kb := app_keyboard(lang):
         await bot.send_message(chat_id, t(lang, "app_prompt"), reply_markup=kb)
+    await bot.send_message(chat_id, t(lang, "fb_prompt"), reply_markup=feedback_keyboard(lang))
 
 
 async def apply_language(bot: Bot, user_id: int, new_lang: str) -> None:

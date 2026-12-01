@@ -1,0 +1,52 @@
+"""Anunțul către toți utilizatorii (/anunt, doar admin): botul e gata, cum se folosește, ecranul principal,
+bug-uri și propuneri. Fiecare îl primește în limba lui; ritm ~15 mesaje/s (limita Telegram e ~30/s)."""
+
+import asyncio
+import logging
+
+from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
+from aiogram.types import LinkPreviewOptions
+
+import access_control
+from i18n import t
+from keyboards import announce_keyboard
+from runtime import db
+
+log = logging.getLogger("music_bot.announce")
+
+PAUSE = 0.07
+
+
+def recipients() -> list[tuple[int, str]]:
+    """(user_id, limba) pentru cei care au pornit botul și au acces."""
+    return [(r["user_id"], r["lang"]) for r in db.users_with_lang() if access_control.is_allowed(r["user_id"])]
+
+
+async def send_one(bot: Bot, user_id: int, lang: str) -> bool:
+    for attempt in (1, 2):
+        try:
+            await bot.send_message(user_id, t(lang, "announce_text"), reply_markup=announce_keyboard(lang),
+                                   link_preview_options=LinkPreviewOptions(is_disabled=True))
+            return True
+        except TelegramRetryAfter as exc:
+            log.warning("Anunț: Telegram cere pauză %ss", exc.retry_after)
+            await asyncio.sleep(exc.retry_after + 1)
+        except TelegramAPIError as exc:          # a blocat botul, cont șters…
+            log.warning("Anunț: nu pot trimite lui %s: %s", user_id, exc)
+            return False
+    return False
+
+
+async def send_all(bot: Bot) -> tuple[int, int]:
+    ok = fail = 0
+    targets = recipients()
+    log.info("Anunț: încep, %s destinatari", len(targets))
+    for user_id, lang in targets:
+        if await send_one(bot, user_id, lang):
+            ok += 1
+        else:
+            fail += 1
+        await asyncio.sleep(PAUSE)
+    log.info("Anunț: gata, %s trimise, %s eșuate", ok, fail)
+    return ok, fail

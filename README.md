@@ -102,6 +102,16 @@ prieten** (se deschide fereastra de trimitere din Telegram). Linkul e `t.me/<bot
   care a invitat își pierde accesul, linkurile lui nu mai merg. Un link expirat/folosit duce la cererea
   obișnuită către admin. Cine are deja acces și deschide un link pornește botul normal.
 
+## Bug-uri, propuneri și anunțuri
+
+- **🐞 Raportează un bug** / **💡 Propune ceva** (butoane în Ajutor și în anunț, sau `/bug`, `/idee`): de atunci,
+  tot ce trimite utilizatorul — text, poze, capturi, video, voce, fișiere — ajunge imediat la fiecare admin, cu
+  un antet (cine, ID, al câtelea mesaj), până apasă **✅ Gata** sau 15 minute fără mesaje. Comenzile și butoanele
+  meniului închid raportul. Starea e în memorie (`services/feedback.py`).
+- **`/anunt`** (doar admin): arată anunțul „botul e gata” (cum asculți, cum adaugi muzică, ecranul principal pe
+  iPhone/Android, bug-uri și propuneri), apoi, după **📣 Trimite tuturor**, îl trimite fiecărui utilizator cu acces,
+  în limba lui (~15 mesaje/s; la final primești câte au reușit) — `services/announce.py`.
+
 ## Mod inline
 
 În orice chat scrii `@numele_botului text` și alegi melodia din bibliotecă; se trimite direct

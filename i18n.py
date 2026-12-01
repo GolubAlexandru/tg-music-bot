@@ -681,16 +681,123 @@ TEXTS: dict[str, dict[str, str]] = {
                   "ru": "Пользователи и запросы (админ)"},
     "cmd_update": {"ro": "Actualizează yt-dlp și repornește (admin)", "en": "Update yt-dlp and restart (admin)",
                    "ru": "Обновить yt-dlp и перезапустить (админ)"},
+    # ------------------------------------------------------------ bug-uri și propuneri
+    "btn_bug": {"ro": "🐞 Raportează un bug", "en": "🐞 Report a bug", "ru": "🐞 Сообщить об ошибке"},
+    "btn_idea": {"ro": "💡 Propune ceva", "en": "💡 Suggest something", "ru": "💡 Предложить идею"},
+    "fb_btn_done": {"ro": "✅ Gata", "en": "✅ Done", "ru": "✅ Готово"},
+    "fb_btn_cancel": {"ro": "✖ Anulează", "en": "✖ Cancel", "ru": "✖ Отмена"},
+    "fb_prompt": {
+        "ro": "Ai găsit o problemă sau ai o idee? Scrie-ne — ajunge direct la admin.",
+        "en": "Found a problem or have an idea? Tell us — it goes straight to the admin.",
+        "ru": "Нашёл ошибку или есть идея? Напиши нам — это сразу придёт админу.",
+    },
+    "fb_bug_start": {
+        "ro": ("🐞 <b>Raportează un bug</b>\n\nScrie-ne:\n• ce ai făcut (pașii)\n• ce te așteptai să se întâmple\n"
+               "• ce s-a întâmplat de fapt\n• pe ce telefon (iPhone / Android) și unde (Telegram, Safari, Chrome)\n\n"
+               "Poți trimite <b>text, poze, capturi de ecran, video</b> (o înregistrare a ecranului ajută cel mai mult) "
+               "sau <b>mesaje vocale</b> — câte vrei. Când ai terminat, apasă <b>✅ Gata</b>."),
+        "en": ("🐞 <b>Report a bug</b>\n\nTell us:\n• what you did (the steps)\n• what you expected\n"
+               "• what actually happened\n• which phone (iPhone / Android) and where (Telegram, Safari, Chrome)\n\n"
+               "You can send <b>text, photos, screenshots, videos</b> (a screen recording helps most) "
+               "or <b>voice messages</b> — as many as you like. When you're done, tap <b>✅ Done</b>."),
+        "ru": ("🐞 <b>Сообщить об ошибке</b>\n\nНапиши:\n• что ты делал(а) (по шагам)\n• что ожидал(а)\n"
+               "• что произошло на самом деле\n• какой телефон (iPhone / Android) и где (Telegram, Safari, Chrome)\n\n"
+               "Можно отправлять <b>текст, фото, скриншоты, видео</b> (запись экрана помогает больше всего) "
+               "или <b>голосовые</b> — сколько угодно. Когда закончишь, нажми <b>✅ Готово</b>."),
+    },
+    "fb_idea_start": {
+        "ro": ("💡 <b>Propune ceva</b>\n\nScrie ce ai vrea să adăugăm sau să schimbăm în bot sau în player. "
+               "Poți trimite și poze sau mesaje vocale. Când ai terminat, apasă <b>✅ Gata</b>."),
+        "en": ("💡 <b>Suggest something</b>\n\nWrite what you'd like us to add or change in the bot or the player. "
+               "You can also send photos or voice messages. When you're done, tap <b>✅ Done</b>."),
+        "ru": ("💡 <b>Предложить идею</b>\n\nНапиши, что добавить или изменить в боте или плеере. "
+               "Можно отправить и фото или голосовые. Когда закончишь, нажми <b>✅ Готово</b>."),
+    },
+    "fb_got": {"ro": "✓ Primit. Mai trimite ce vrei sau apasă ✅ Gata.", "en": "✓ Got it. Send more or tap ✅ Done.",
+               "ru": "✓ Получено. Отправь ещё или нажми ✅ Готово."},
+    "fb_thanks_bug": {"ro": "🙏 Mulțumim! Raportul a ajuns la admin. Îți scriem dacă avem întrebări.",
+                      "en": "🙏 Thank you! The report reached the admin. We'll write if we have questions.",
+                      "ru": "🙏 Спасибо! Сообщение получено админом. Напишем, если будут вопросы."},
+    "fb_thanks_idea": {"ro": "🙏 Mulțumim pentru idee! A ajuns la admin.", "en": "🙏 Thanks for the idea! It reached the admin.",
+                       "ru": "🙏 Спасибо за идею! Она у админа."},
+    "fb_cancelled": {"ro": "Anulat.", "en": "Cancelled.", "ru": "Отменено."},
+    "fb_failed": {"ro": "Nu am putut trimite mesajul adminului acum. Încearcă puțin mai târziu.",
+                  "en": "Couldn't deliver the message to the admin right now. Please try again later.",
+                  "ru": "Сейчас не удалось отправить сообщение админу. Попробуй чуть позже."},
+    "fb_admin_head_bug": {"ro": "🐞 <b>Bug</b> de la {name} · ID <code>{id}</code> · mesajul {n}",
+                          "en": "🐞 <b>Bug</b> from {name} · ID <code>{id}</code> · message {n}",
+                          "ru": "🐞 <b>Ошибка</b> от {name} · ID <code>{id}</code> · сообщение {n}"},
+    "fb_admin_head_idea": {"ro": "💡 <b>Propunere</b> de la {name} · ID <code>{id}</code> · mesajul {n}",
+                           "en": "💡 <b>Suggestion</b> from {name} · ID <code>{id}</code> · message {n}",
+                           "ru": "💡 <b>Идея</b> от {name} · ID <code>{id}</code> · сообщение {n}"},
+    "cmd_bug": {"ro": "Raportează un bug", "en": "Report a bug", "ru": "Сообщить об ошибке"},
+    "cmd_idea": {"ro": "Propune ceva", "en": "Suggest something", "ru": "Предложить идею"},
+    # ------------------------------------------------------------ anunțul către toți (/anunt)
+    "cmd_announce": {"ro": "Anunț către toți utilizatorii (admin)", "en": "Announcement to all users (admin)",
+                     "ru": "Объявление всем пользователям (админ)"},
+    "announce_text": {
+        "ro": ("🎉 <b>Rezonance e gata de folosit!</b>\n\n"
+               "🎵 <b>Cum asculți:</b> apasă butonul <b>Muzică</b> de jos (lângă câmpul de scris). Playerul se deschide "
+               "în browser (Chrome pe Android, Safari pe iPhone) — acolo muzica merge și în fundal, cu ecranul blocat, "
+               "și trece singură la piesa următoare.\n\n"
+               "➕ <b>Adaugi muzică:</b> trimite-mi un link (YouTube, Spotify, SoundCloud…) sau un playlist întreg; "
+               "scrie un nume ca să cauți în bibliotecă; trimite un mesaj vocal cu muzică pe fundal și recunosc piesa.\n\n"
+               "📲 <b>Pune-l pe ecranul principal</b> (se deschide ca o aplicație):\n"
+               "• <b>iPhone:</b> în Safari → butonul Partajează (□↑) → „Adaugă pe ecranul principal” → „Adaugă”\n"
+               "• <b>Android:</b> în Chrome → ⋮ (sus) → „Adaugă pe ecranul principal” / „Instalează aplicația”\n"
+               "sau în player: Profil → <b>📲 Pune pe ecranul principal</b>. Linkul rămâne același, deci iconița merge mereu.\n\n"
+               "🐞 <b>Ai găsit o problemă?</b> Apasă <b>Raportează un bug</b> și scrie ce ai făcut și ce s-a întâmplat — "
+               "poți trimite poze sau video (o înregistrare a ecranului e ideală).\n"
+               "💡 <b>Ai o idee?</b> Apasă <b>Propune ceva</b>.\n\n"
+               "Le găsești oricând și în <b>Ajutor</b> sau cu /bug și /idee."),
+        "en": ("🎉 <b>Rezonance is ready to use!</b>\n\n"
+               "🎵 <b>How to listen:</b> tap the <b>Music</b> button at the bottom (next to the text field). The player "
+               "opens in your browser (Chrome on Android, Safari on iPhone) — there music keeps playing in the background, "
+               "with the screen locked, and moves to the next song by itself.\n\n"
+               "➕ <b>Add music:</b> send me a link (YouTube, Spotify, SoundCloud…) or a whole playlist; type a name to "
+               "search your library; send a voice message with music in the background and I'll recognise the song.\n\n"
+               "📲 <b>Put it on your home screen</b> (opens like an app):\n"
+               "• <b>iPhone:</b> in Safari → Share button (□↑) → “Add to Home Screen” → “Add”\n"
+               "• <b>Android:</b> in Chrome → ⋮ (top) → “Add to Home screen” / “Install app”\n"
+               "or in the player: Profile → <b>📲 Add to home screen</b>. The link never changes, so the icon always works.\n\n"
+               "🐞 <b>Found a problem?</b> Tap <b>Report a bug</b> and write what you did and what happened — "
+               "you can send photos or videos (a screen recording is ideal).\n"
+               "💡 <b>Have an idea?</b> Tap <b>Suggest something</b>.\n\n"
+               "You'll also find them in <b>Help</b> or with /bug and /idea."),
+        "ru": ("🎉 <b>Rezonance готов к работе!</b>\n\n"
+               "🎵 <b>Как слушать:</b> нажми кнопку <b>Музыка</b> внизу (рядом с полем ввода). Плеер откроется в браузере "
+               "(Chrome на Android, Safari на iPhone) — там музыка играет и в фоне, и с заблокированным экраном, "
+               "и сама переходит к следующей песне.\n\n"
+               "➕ <b>Добавить музыку:</b> пришли ссылку (YouTube, Spotify, SoundCloud…) или целый плейлист; напиши "
+               "название, чтобы найти в библиотеке; пришли голосовое с музыкой на фоне — я узнаю песню.\n\n"
+               "📲 <b>Добавь на главный экран</b> (откроется как приложение):\n"
+               "• <b>iPhone:</b> в Safari → «Поделиться» (□↑) → «На экран „Домой“» → «Добавить»\n"
+               "• <b>Android:</b> в Chrome → ⋮ (вверху) → «Добавить на главный экран» / «Установить приложение»\n"
+               "или в плеере: Профиль → <b>📲 На экран «Домой»</b>. Ссылка не меняется, иконка работает всегда.\n\n"
+               "🐞 <b>Нашёл ошибку?</b> Нажми <b>Сообщить об ошибке</b> и напиши, что делал(а) и что случилось — "
+               "можно прислать фото или видео (лучше всего запись экрана).\n"
+               "💡 <b>Есть идея?</b> Нажми <b>Предложить идею</b>.\n\n"
+               "Они всегда есть в <b>Помощи</b> или по командам /bug и /idea."),
+    },
+    "announce_confirm": {"ro": "☝️ Așa arată anunțul (fiecare îl primește în limba lui). Îl trimit la <b>{n}</b> utilizatori?",
+                         "en": "☝️ This is the announcement (everyone gets it in their language). Send it to <b>{n}</b> users?",
+                         "ru": "☝️ Так выглядит объявление (каждый получит на своём языке). Отправить <b>{n}</b> пользователям?"},
+    "announce_btn_send": {"ro": "📣 Trimite tuturor", "en": "📣 Send to everyone", "ru": "📣 Отправить всем"},
+    "announce_sending": {"ro": "📣 Trimit… îți scriu când termin.", "en": "📣 Sending… I'll tell you when it's done.",
+                         "ru": "📣 Отправляю… напишу, когда закончу."},
+    "announce_done": {"ro": "📣 Anunț trimis: {ok} reușite, {fail} nereușite (au blocat botul sau contul nu mai există).",
+                      "en": "📣 Announcement sent: {ok} delivered, {fail} failed (blocked the bot or account gone).",
+                      "ru": "📣 Объявление отправлено: {ok} доставлено, {fail} не доставлено (бот заблокирован или аккаунт удалён)."},
 }
 
 # Numele comenzilor afișate în meniul Telegram, pe limbi (toate funcționează în orice limbă).
 COMMAND_NAMES = {
-    "ro": ["start", "meniu", "app", "istoric", "cauta", "random", "profil", "limba", "invita"],
-    "en": ["start", "menu", "app", "history", "search", "random", "profile", "language", "invite"],
-    "ru": ["start", "menu", "app", "history", "search", "random", "profile", "language", "invite"],
+    "ro": ["start", "meniu", "app", "istoric", "cauta", "random", "profil", "limba", "invita", "bug", "idee"],
+    "en": ["start", "menu", "app", "history", "search", "random", "profile", "language", "invite", "bug", "idea"],
+    "ru": ["start", "menu", "app", "history", "search", "random", "profile", "language", "invite", "bug", "idea"],
 }
 COMMAND_KEYS = ["cmd_start", "cmd_menu", "cmd_app", "cmd_history", "cmd_search",
-                "cmd_random", "cmd_profile", "cmd_language", "cmd_invite"]
+                "cmd_random", "cmd_profile", "cmd_language", "cmd_invite", "cmd_bug", "cmd_idea"]
 
 
 MONTHS = {

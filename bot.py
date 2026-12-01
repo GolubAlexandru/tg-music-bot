@@ -95,7 +95,8 @@ async def set_commands(bot: Bot) -> None:
     for admin in config.ADMIN_USER_IDS:
         lang = runtime.user_lang(admin)
         admin_cmds = commands(lang) + [BotCommand(command="users", description=t(lang, "cmd_users")),
-                                       BotCommand(command="update", description=t(lang, "cmd_update"))]
+                                       BotCommand(command="update", description=t(lang, "cmd_update")),
+                                       BotCommand(command="anunt", description=t(lang, "cmd_announce"))]
         with contextlib.suppress(TelegramAPIError):  # adminul n-a pornit încă botul
             await bot.set_my_commands(admin_cmds, scope=BotCommandScopeChat(chat_id=admin))
 
