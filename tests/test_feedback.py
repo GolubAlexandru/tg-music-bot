@@ -166,3 +166,11 @@ def test_announce_texts_complete_in_every_language():
     for lang in LANGS:
         txt = TEXTS["announce_text"][lang]
         assert "iPhone" in txt and "Android" in txt and "/bug" in txt
+
+
+def test_announcement_android_steps_only_in_player():
+    from i18n import LANGS, TEXTS
+    for lang in LANGS:
+        # rândul cu pașii pentru ecranul principal (fraza despre unde se deschide playerul poate pomeni Chrome)
+        android = [ln for ln in TEXTS["announce_text"][lang].split("\n") if ln.startswith("• <b>Android")]
+        assert len(android) == 1 and "Chrome" not in android[0] and "📲" in android[0]
