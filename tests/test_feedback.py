@@ -147,7 +147,7 @@ def test_announcement_goes_to_allowed_users_with_language(rdb):
     ok, fail = asyncio.run(announce.send_all(monkey))
     assert (ok, fail) == (1, 1)
     assert monkey.sent[0][0] == ADMIN and "Rezonance e gata de folosit" in monkey.sent[0][1]
-    assert "Meniul de jos" in monkey.sent[1][1]                  # meniul nou, cu toate comenzile
+    assert "Menu" in monkey.sent[1][1]                  # meniul nou, cu toate comenzile
 
 
 def test_announcement_retries_after_flood_wait(rdb):

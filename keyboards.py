@@ -1,6 +1,6 @@
 """Tastaturile botului (meniul de jos, limbi, butonul aplicației, lista de piese)."""
 
-from aiogram.types import InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
+from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardRemove, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import runtime
@@ -8,6 +8,9 @@ from formatting import song_label
 from i18n import LANGS, t
 
 
+# Butoanele de jos au fost scoase (feedback: „implicit să fie ascunse”): totul e în butonul „Menu” de lângă
+# câmpul de scris (lista comenzilor, se deschide în sus). Textele vechi rămân recunoscute (tastaturi rămase).
+MENU_VERSION = "menu-only-v1"
 MENU_ROWS = [
     ["btn_app", "btn_history", "btn_random"],
     ["btn_search", "btn_profile", "btn_help"],
@@ -20,20 +23,14 @@ MENU_KEYS = [k for row in MENU_ROWS + [ADMIN_ROW] for k in row] + ["btn_lang"]
 
 
 def menu_signature() -> str:
-    """Versiunea meniului de jos: se schimbă singură când se schimbă butoanele sau textele lor."""
+    """Versiunea meniului de jos (services/menu_sync.py): o schimbare ajunge singură la toți, o dată."""
     import hashlib
-    labels = [t(lang, key) for lang in LANGS for row in MENU_ROWS + [ADMIN_ROW] for key in row]
-    return hashlib.sha1("|".join(labels).encode()).hexdigest()[:12]
+    return hashlib.sha1(MENU_VERSION.encode()).hexdigest()[:12]
 
 
-def main_menu(lang: str, admin: bool = False) -> ReplyKeyboardMarkup:
-    rows = MENU_ROWS + ([ADMIN_ROW] if admin else [])
-    return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text=t(lang, key)) for key in row] for row in rows],
-        resize_keyboard=True,
-        is_persistent=True,
-        input_field_placeholder=t(lang, "placeholder"),
-    )
+def main_menu(lang: str, admin: bool = False) -> ReplyKeyboardRemove:
+    """Fără butoane jos: mesajul scoate tastatura veche; comenzile sunt în „Menu” (inclusiv cele de admin)."""
+    return ReplyKeyboardRemove()
 
 
 def lang_label(code: str, label: str, selected: bool) -> str:

@@ -50,21 +50,25 @@ def test_bot_module_imports_without_opening_db(monkeypatch):
     assert runtime._db is None
 
 
-def test_bottom_menu_has_every_command():
-    from i18n import COMMAND_KEYS, LANGS, t
-    from keyboards import ADMIN_ROW, MENU_ROWS, main_menu
+def test_no_bottom_buttons_everything_in_menu():
+    """Feedback: butoanele de jos ascunse — totul e în butonul „Menu” (lista comenzilor, se deschide în sus)."""
+    from aiogram.types import ReplyKeyboardRemove
+    from i18n import COMMAND_KEYS, LANGS
+    from keyboards import main_menu
     for lang in LANGS:
-        user = [[b.text for b in row] for row in main_menu(lang).keyboard]
-        admin = [[b.text for b in row] for row in main_menu(lang, admin=True).keyboard]
-        assert [len(r) for r in user] == [3, 3, 3]                      # 3×3, aceeași lățime pe rânduri
-        assert admin[:3] == user and admin[3] == [t(lang, k) for k in ADMIN_ROW]
-        for label in sum(admin, []):                                    # texte scurte (feedback: „ultimele sunt mari”)
-            assert len(label) <= 11, (lang, label)
-    # fiecare comandă e în meniul de jos, cu excepția limbii (Profil + butonul „Menu”) și /start, /meniu (= Ajutor)
-    in_menu = {k for row in MENU_ROWS for k in row}
-    assert {"btn_app", "btn_history", "btn_search", "btn_random", "btn_profile", "btn_invite", "btn_bug",
-            "btn_idea", "btn_help"} == in_menu
-    assert COMMAND_KEYS[0] == "cmd_app"                                 # în „Menu”, playerul e primul
+        assert isinstance(main_menu(lang), ReplyKeyboardRemove)
+        assert isinstance(main_menu(lang, admin=True), ReplyKeyboardRemove)
+    # „Menu” are tot ce aveau butoanele: player, istoric, căutare, random, profil, limbă, invită, bug, idee, ajutor
+    assert COMMAND_KEYS[0] == "cmd_app"
+    assert {"cmd_app", "cmd_history", "cmd_search", "cmd_random", "cmd_profile", "cmd_language", "cmd_invite",
+            "cmd_bug", "cmd_idea", "cmd_menu"} <= set(COMMAND_KEYS)
+
+
+def test_help_points_to_the_menu_button():
+    from i18n import LANGS, TEXTS
+    for lang in LANGS:
+        txt = TEXTS["help"][lang]
+        assert "{btn_history}" not in txt and "Menu" in txt or "Меню" in txt, lang
 
 
 def test_language_buttons_do_not_get_cut():

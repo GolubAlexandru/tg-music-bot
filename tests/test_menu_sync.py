@@ -43,11 +43,9 @@ def test_every_allowed_user_gets_the_new_menu_once_and_silently(rdb):
     bot = FakeBot()
     assert asyncio.run(menu_sync.sync_all(bot)) == 2
     assert sorted(c for c, *_ in bot.sent) == [ADMIN, MEMBER]          # nu și celor fără acces
+    from aiogram.types import ReplyKeyboardRemove
     for chat, text, markup, silent in bot.sent:
-        assert silent is True
-        labels = [b.text for row in markup.keyboard for b in row]
-        assert labels == [b.text for row in keyboards.main_menu(
-            "ro" if chat == ADMIN else "ru", admin=chat == ADMIN).keyboard for b in row]
+        assert silent is True and isinstance(markup, ReplyKeyboardRemove)   # tastatura veche dispare
     bot.sent.clear()
     assert asyncio.run(menu_sync.sync_all(bot)) == 0                   # a doua pornire: nimic
     assert bot.sent == []
@@ -55,7 +53,7 @@ def test_every_allowed_user_gets_the_new_menu_once_and_silently(rdb):
 
 def test_changing_the_menu_updates_everyone_again(rdb, monkeypatch):
     asyncio.run(menu_sync.sync_all(FakeBot()))
-    monkeypatch.setattr(keyboards, "MENU_ROWS", keyboards.MENU_ROWS + [["btn_lang"]])
+    monkeypatch.setattr(keyboards, "MENU_VERSION", keyboards.MENU_VERSION + "-test")
     bot = FakeBot()
     assert asyncio.run(menu_sync.sync_all(bot)) == 2
 

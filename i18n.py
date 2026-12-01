@@ -27,8 +27,9 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_users": {"ro": "🛠 Useri", "en": "🛠 Users", "ru": "🛠 Юзеры"},
     "btn_update": {"ro": "⬆️ Update", "en": "⬆️ Update", "ru": "⬆️ Обновить"},
     "btn_announce": {"ro": "📣 Anunț", "en": "📣 Notice", "ru": "📣 Анонс"},
-    "menu_updated": {"ro": "⌨️ Meniul de jos a fost actualizat.", "en": "⌨️ The bottom menu has been updated.",
-                     "ru": "⌨️ Нижнее меню обновлено."},
+    "menu_updated": {"ro": "☰ Toate comenzile sunt acum în butonul <b>Menu</b> de lângă câmpul de scris.",
+                     "en": "☰ Every command is now in the <b>Menu</b> button next to the text field.",
+                     "ru": "☰ Все команды теперь в кнопке <b>Меню</b> рядом с полем ввода."},
     "update_ask": {"ro": "⬆️ Actualizez yt-dlp și repornesc botul (~1 minut)?",
                    "en": "⬆️ Update yt-dlp and restart the bot (~1 minute)?",
                    "ru": "⬆️ Обновить yt-dlp и перезапустить бота (~1 минута)?"},
@@ -63,13 +64,8 @@ TEXTS: dict[str, dict[str, str]] = {
             "• Trimite sau dă forward la un MP3 → îl salvez în bibliotecă\n"
             "• Trimite un mesaj vocal / video cu muzica pe fundal → recunosc piesa (ca Shazam)\n"
             "• În orice chat scrie @{bot} și un nume → trimiți melodia direct de acolo\n\n"
-            "<b>Meniul de jos:</b>\n"
-            "{btn_history} — ultimele 20 de melodii\n"
-            "{btn_random} — o melodie aleatorie\n"
-            "{btn_search} — caută în melodiile salvate\n"
-            "{btn_profile} — profilul tău și limba\n"
-            "{btn_help} — mesajul ăsta\n\n"
-            "Merg și comenzile /istoric, /cauta &lt;text&gt;, /random, /profil, /limba, /app."
+            "☰ <b>Toate comenzile</b> sunt în butonul <b>Menu</b> de lângă câmpul de scris: 🎵 playerul, "
+            "🕘 ultimele melodii, 🔎 căutare, 🎲 o melodie aleatorie, 👤 profil, 🌐 limba, 👥 invită, 🐞 bug, 💡 idee."
         ),
         "en": (
             "🎵 <b>Hi!</b> Send me a link (YouTube, YouTube Music, SoundCloud, etc.) "
@@ -80,13 +76,8 @@ TEXTS: dict[str, dict[str, str]] = {
             "• Send or forward an MP3 → I save it to the library\n"
             "• Send a voice / video message with music playing → I recognize the song (like Shazam)\n"
             "• In any chat, type @{bot} and a name → send the song right from there\n\n"
-            "<b>Bottom menu:</b>\n"
-            "{btn_history} — last 20 songs\n"
-            "{btn_random} — a random song\n"
-            "{btn_search} — search saved songs\n"
-            "{btn_profile} — your profile and language\n"
-            "{btn_help} — this message\n\n"
-            "Commands work too: /history, /search &lt;text&gt;, /random, /profile, /language, /app."
+            "☰ <b>Every command</b> is in the <b>Menu</b> button next to the text field: 🎵 the player, "
+            "🕘 recent songs, 🔎 search, 🎲 a random song, 👤 profile, 🌐 language, 👥 invite, 🐞 bug, 💡 idea."
         ),
         "ru": (
             "🎵 <b>Привет!</b> Пришли мне ссылку (YouTube, YouTube Music, SoundCloud и т. д.), "
@@ -97,13 +88,8 @@ TEXTS: dict[str, dict[str, str]] = {
             "• Пришли или перешли MP3 → сохраню его в библиотеку\n"
             "• Пришли голосовое / видео с музыкой → узнаю песню (как Shazam)\n"
             "• В любом чате напиши @{bot} и название → отправишь песню прямо оттуда\n\n"
-            "<b>Меню внизу:</b>\n"
-            "{btn_history} — последние 20 песен\n"
-            "{btn_random} — случайная песня\n"
-            "{btn_search} — поиск по сохранённым\n"
-            "{btn_profile} — твой профиль и язык\n"
-            "{btn_help} — это сообщение\n\n"
-            "Команды тоже работают: /history, /search &lt;текст&gt;, /random, /profile, /language, /app."
+            "☰ <b>Все команды</b> — в кнопке <b>Меню</b> рядом с полем ввода: 🎵 плеер, "
+            "🕘 последние песни, 🔎 поиск, 🎲 случайная песня, 👤 профиль, 🌐 язык, 👥 пригласить, 🐞 ошибка, 💡 идея."
         ),
     },
     # ------------------------------------------------------------ comenzi
@@ -747,7 +733,7 @@ TEXTS: dict[str, dict[str, str]] = {
                      "ru": "Объявление всем пользователям (админ)"},
     "announce_text": {
         "ro": ("🎉 <b>Rezonance e gata de folosit!</b>\n\n"
-               "🎵 <b>Cum asculți:</b> apasă <b>🎵 Player</b> în meniul de jos (sau <b>Menu</b> → Deschide playerul). Playerul se deschide "
+               "🎵 <b>Cum asculți:</b> apasă <b>Menu</b> (lângă câmpul de scris) → <b>🎵 Deschide playerul</b>. Playerul se deschide "
                "în browser (Chrome pe Android, Safari pe iPhone) — acolo muzica merge și în fundal, cu ecranul blocat, "
                "și trece singură la piesa următoare.\n\n"
                "➕ <b>Adaugi muzică:</b> trimite-mi un link (YouTube, Spotify, SoundCloud…) sau un playlist întreg; "
@@ -759,9 +745,9 @@ TEXTS: dict[str, dict[str, str]] = {
                "🐞 <b>Ai găsit o problemă?</b> Apasă <b>🐞 Bug</b> și scrie ce ai făcut și ce s-a întâmplat — "
                "poți trimite poze sau video (o înregistrare a ecranului e ideală).\n"
                "💡 <b>Ai o idee?</b> Apasă <b>💡 Idee</b>.\n\n"
-               "Toate comenzile sunt în meniul de jos și în <b>Menu</b> (lângă câmpul de scris), plus /bug și /idee."),
+               "Toate comenzile sunt în <b>Menu</b> (lângă câmpul de scris), plus /bug și /idee."),
         "en": ("🎉 <b>Rezonance is ready to use!</b>\n\n"
-               "🎵 <b>How to listen:</b> tap <b>🎵 Player</b> in the bottom menu (or <b>Menu</b> → Open the player). The player "
+               "🎵 <b>How to listen:</b> tap <b>Menu</b> (next to the text field) → <b>🎵 Open the player</b>. The player "
                "opens in your browser (Chrome on Android, Safari on iPhone) — there music keeps playing in the background, "
                "with the screen locked, and moves to the next song by itself.\n\n"
                "➕ <b>Add music:</b> send me a link (YouTube, Spotify, SoundCloud…) or a whole playlist; type a name to "
@@ -773,9 +759,9 @@ TEXTS: dict[str, dict[str, str]] = {
                "🐞 <b>Found a problem?</b> Tap <b>🐞 Bug</b> and write what you did and what happened — "
                "you can send photos or videos (a screen recording is ideal).\n"
                "💡 <b>Have an idea?</b> Tap <b>💡 Idea</b>.\n\n"
-               "Every command is in the bottom menu and in <b>Menu</b> (next to the text field), plus /bug and /idea."),
+               "Every command is in <b>Menu</b> (next to the text field), plus /bug and /idea."),
         "ru": ("🎉 <b>Rezonance готов к работе!</b>\n\n"
-               "🎵 <b>Как слушать:</b> нажми <b>🎵 Плеер</b> в нижнем меню (или <b>Меню</b> → Открыть плеер). Плеер откроется в браузере "
+               "🎵 <b>Как слушать:</b> нажми <b>Меню</b> (рядом с полем ввода) → <b>🎵 Открыть плеер</b>. Плеер откроется в браузере "
                "(Chrome на Android, Safari на iPhone) — там музыка играет и в фоне, и с заблокированным экраном, "
                "и сама переходит к следующей песне.\n\n"
                "➕ <b>Добавить музыку:</b> пришли ссылку (YouTube, Spotify, SoundCloud…) или целый плейлист; напиши "
@@ -787,7 +773,7 @@ TEXTS: dict[str, dict[str, str]] = {
                "🐞 <b>Нашёл ошибку?</b> Нажми <b>🐞 Ошибка</b> и напиши, что делал(а) и что случилось — "
                "можно прислать фото или видео (лучше всего запись экрана).\n"
                "💡 <b>Есть идея?</b> Нажми <b>💡 Идея</b>.\n\n"
-               "Все команды — в нижнем меню и в <b>Меню</b> (рядом с полем ввода), а также /bug и /idea."),
+               "Все команды — в <b>Меню</b> (рядом с полем ввода), а также /bug и /idea."),
     },
     "announce_confirm": {"ro": "☝️ Așa arată anunțul (fiecare îl primește în limba lui). Îl trimit la <b>{n}</b> utilizatori?",
                          "en": "☝️ This is the announcement (everyone gets it in their language). Send it to <b>{n}</b> users?",
