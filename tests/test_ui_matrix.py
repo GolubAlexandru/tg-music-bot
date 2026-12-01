@@ -36,9 +36,10 @@ def test_sleep_timer_is_gone():
     assert "npSleep" not in html and "sleepTimer" not in html and "sleep_" not in html
 
 
-def _probe(tmp_path, action, probe, safari=False, tg_extra=""):
+def _probe(tmp_path, action, probe, safari=False, tg_extra="", auto_browser=False):
     page = tmp_path / "probe.html"
-    page.write_text(ui_matrix.build_page(action, safari, tg_extra, probe), encoding="utf-8")
+    kw = {"auto_browser": True} if auto_browser else {}
+    page.write_text(ui_matrix.build_page(action, safari, tg_extra, probe, **kw), encoding="utf-8")
     res = ui_matrix.run(ui_matrix.find_chrome(), page, ui_matrix.VIEWPORTS["iphone-14"], None)
     assert "value" in res, res
     return res["value"]
@@ -72,8 +73,9 @@ _WEB_BOX = 'showTab("profile");'
 _WEB_VISIBLE = 'return !document.getElementById("webBox").hidden && !document.getElementById("webTitle").hidden;'
 
 
-def test_safari_button_hidden_on_android(tmp_path):
-    assert _probe(tmp_path, _WEB_BOX, _WEB_VISIBLE, tg_extra='platform: "android"') is False
+def test_browser_section_shown_on_android_too(tmp_path):
+    # cerință nouă (2026-12-01): toți utilizatorii sunt trimiși în browser, deci și pe Android
+    assert _probe(tmp_path, _WEB_BOX, _WEB_VISIBLE, tg_extra='platform: "android"') is True
 
 
 def test_safari_button_shown_on_iphone(tmp_path):
@@ -202,3 +204,44 @@ def test_new_window_learns_other_window_without_live_events(tmp_path):
               document.getElementById("np").classList.contains("paused") ? "paused" : "playing",
               window.__calls.some((c) => c.path.startsWith("api/player?iid="))];""")
     assert res == ["Army", "playing", True]
+
+
+
+# ---------------------------------------------------------------- deschiderea automată în browser
+_GB = 'return [!document.getElementById("goBrowser").hidden, window.__opened || null, window.__closed || false];'
+
+
+def test_opening_from_telegram_sends_user_to_browser(tmp_path):
+    shown, opened, _ = _probe(tmp_path, "", _GB, tg_extra='platform: "android", close(){ window.__closed = true; }',
+                              auto_browser=True)
+    assert shown is True
+    url, opts = opened
+    assert url.endswith("#t=" + "T" * 43) and opts == {"try_browser": "chrome"}
+
+
+def test_iphone_asks_for_safari(tmp_path):
+    _, (url, opts), _ = _probe(tmp_path, "", _GB, tg_extra='platform: "ios"', auto_browser=True)
+    assert opts == {"try_browser": "safari"}
+
+
+def test_telegram_window_closes_once_browser_is_open(tmp_path):
+    action = """
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+  document.dispatchEvent(new Event("visibilitychange"));       // browserul a acoperit Telegram
+"""
+    _, _, closed = _probe(tmp_path, action, _GB, tg_extra='platform: "android", close(){ window.__closed = true; }',
+                          auto_browser=True)
+    assert closed is True
+
+
+def test_stay_in_telegram_loads_library_and_is_remembered(tmp_path):
+    action = 'setTimeout(() => document.getElementById("gbStay").click(), 100);'
+    res = _probe(tmp_path, action, """return [!document.getElementById("goBrowser").hidden,
+        document.querySelectorAll("#list li").length > 0, localStorage.getItem("autoBrowser")];""",
+                 tg_extra='platform: "android"', auto_browser=True)
+    assert res == [False, True, "0"]
+
+
+def test_no_redirect_inside_browser(tmp_path):
+    assert _probe(tmp_path, "", 'return !document.getElementById("goBrowser") || document.getElementById("goBrowser").hidden;',
+                  safari=True) is True

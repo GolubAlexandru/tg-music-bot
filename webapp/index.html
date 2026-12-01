@@ -444,6 +444,16 @@
     display: flex; align-items: center; gap: 12px; transition: transform .15s var(--ease); }
   #langPick .choices button:active { transform: scale(.97); }
   #langPick .choices .flag { font-size: 24px; }
+  #goBrowser { position: fixed; inset: 0; z-index: 61; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px calc(24px + var(--safe-r)) calc(24px + var(--safe-b)) calc(24px + var(--safe-l)); text-align: center;
+    background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--accent) 35%, var(--bg)), var(--bg) 70%); }
+  #goBrowser[hidden] { display: none; }
+  #goBrowser .logo { width: 92px; height: 92px; border-radius: 28px; display: grid; place-items: center; margin-bottom: 18px; color: #fff;
+    background: linear-gradient(135deg, var(--accent), #b05cff); box-shadow: 0 16px 40px rgba(0,0,0,.3); }
+  #goBrowser .logo svg.ic { width: 44px; height: 44px; }
+  #goBrowser h2 { margin: 0 0 8px; font-size: 21px; font-weight: 800; }
+  #goBrowser p { margin: 0 0 22px; color: var(--hint); font-size: 14.5px; max-width: 320px; line-height: 1.45; }
+  #goBrowser .choices { width: 100%; max-width: 340px; display: grid; gap: 4px; }
 
   /* ---------- favorite ---------- */
   .filters { display: flex; gap: 8px; margin-top: 12px; }
@@ -766,6 +776,7 @@
       <div class="inv-note" id="webNote"></div>
       <button class="pill accent inv-send" id="webOpen" data-i="web_open"></button>
       <button class="pill ghost inv-send" id="webCopy" data-i="web_copy"></button>
+      <button class="pill ghost inv-send" id="webAuto"></button>
       <div class="section-title" id="webDevTitle" data-i="web_devices" style="margin:14px 4px 8px" hidden></div>
       <ul class="rows" id="webDevices" hidden></ul>
       <button class="pill ghost inv-send" id="webLogout" data-i="web_logout" hidden style="margin-top:12px"></button>
@@ -998,6 +1009,15 @@
   <button data-tab="profile"><span class="pip" data-ic="user"></span><span data-i="tab_profile"></span></button>
 </nav>
 
+<div id="goBrowser" class="gb-screen" hidden>
+  <div class="logo" data-ic="music"></div>
+  <h2 data-i="gb_title"></h2>
+  <p data-i="gb_why"></p>
+  <div class="choices">
+    <button class="pill accent wide" id="gbOpen" data-i="gb_open"></button>
+    <button class="pill ghost wide" id="gbStay" data-i="gb_stay"></button>
+  </div>
+</div>
 <div id="langPick" hidden>
   <div class="logo" data-ic="music"></div>
   <h2>Alege limba · Choose language · Выберите язык</h2>
@@ -1164,6 +1184,8 @@ const I18N = {
     crossfade: "Trecere între piese", crossfade_off: "Oprită",
     share: "Distribuie", share_text: "Ascultă playlistul „{t}”", link_copied: "Linkul a fost copiat",
     share_private: "Playlistul e privat. Îl fac public, ca să-l poată deschide cei care primesc linkul?",
+    gb_title: "Se deschide playerul în browser…", gb_why: "Acolo muzica merge și în fundal, cu ecranul blocat, fără să se oprească.",
+    gb_open: "▶ Deschide în browser", gb_stay: "Rămâi în Telegram", gb_auto_on: "Deschid automat în browser: DA", gb_auto_off: "Deschid automat în browser: NU",
     web_title: "Ascultă ca în Spotify", web_open: "🌐 Deschide în Safari / browser", web_copy: "Copiază linkul personal",
     web_note: "În Telegram muzica se oprește când ieși din aplicație. Deschisă în Safari (sau alt browser), cântă și cu ecranul blocat, trece singură la piesa următoare și are butoane pe ecranul de blocare. Linkul e personal: nu-l da altcuiva. În Safari: Partajează → „Adaugă pe ecranul principal”.",
     web_note_tunnel: "Botul nu are încă o adresă fixă: după o repornire a botului, linkul vechi nu mai merge — deschide-l din nou de aici.",
@@ -1264,6 +1286,8 @@ const I18N = {
     crossfade: "Crossfade", crossfade_off: "Off",
     share: "Share", share_text: "Listen to the playlist “{t}”", link_copied: "Link copied",
     share_private: "This playlist is private. Make it public so people with the link can open it?",
+    gb_title: "Opening the player in your browser…", gb_why: "There the music keeps playing in the background, even with the screen locked.",
+    gb_open: "▶ Open in browser", gb_stay: "Stay in Telegram", gb_auto_on: "Open in browser automatically: ON", gb_auto_off: "Open in browser automatically: OFF",
     web_title: "Listen like Spotify", web_open: "🌐 Open in Safari / browser", web_copy: "Copy personal link",
     web_note: "In Telegram the music stops when you leave the app. Opened in Safari (or another browser), it keeps playing with the screen locked, moves to the next song by itself and has lock-screen controls. The link is personal: don't share it. In Safari: Share → “Add to Home Screen”.",
     web_note_tunnel: "The bot doesn't have a fixed address yet: after the bot restarts, the old link stops working — open it again from here.",
@@ -1364,6 +1388,8 @@ const I18N = {
     crossfade: "Плавный переход", crossfade_off: "Выкл.",
     share: "Поделиться", share_text: "Послушай плейлист «{t}»", link_copied: "Ссылка скопирована",
     share_private: "Плейлист приватный. Сделать его публичным, чтобы его могли открыть по ссылке?",
+    gb_title: "Открываю плеер в браузере…", gb_why: "Там музыка играет и в фоне, и с заблокированным экраном, не останавливаясь.",
+    gb_open: "▶ Открыть в браузере", gb_stay: "Остаться в Telegram", gb_auto_on: "Открывать в браузере автоматически: ДА", gb_auto_off: "Открывать в браузере автоматически: НЕТ",
     web_title: "Слушать как в Spotify", web_open: "🌐 Открыть в Safari / браузере", web_copy: "Скопировать личную ссылку",
     web_note: "В Telegram музыка останавливается, когда выходишь из приложения. В Safari (или другом браузере) она играет и с заблокированным экраном, сама переходит к следующей песне и управляется с экрана блокировки. Ссылка личная — никому её не давай. В Safari: Поделиться → «На экран „Домой“».",
     web_note_tunnel: "У бота пока нет постоянного адреса: после перезапуска бота старая ссылка перестаёт работать — открой её снова отсюда.",
@@ -3581,9 +3607,9 @@ if (tg8 && typeof tg.addToHomeScreen === "function") {
 // ================================================================ playerul în browser: link personal + dispozitive
 if (WEB) $("npListenBg").hidden = true;
 function paintWebTexts() {
-  const show = WEB || IOS;
-  $("webTitle").hidden = $("webBox").hidden = !show;
-  if (!show) return;
+  $("webTitle").hidden = $("webBox").hidden = false;
+  $("webAuto").hidden = WEB;
+  $("webAuto").textContent = T(autoBrowserOn() ? "gb_auto_on" : "gb_auto_off");
   $("webNote").textContent = WEB ? T("web_note_in")
     : T("web_note") + (me && me.fixed_url === false ? " " + T("web_note_tunnel") : "");
   $("webOpen").hidden = WEB;
@@ -3680,6 +3706,59 @@ async function loadWebDevices() {
     ul.append(li);
   }
 }
+
+// ================================================================ deschiderea automată în browser
+// În Telegram, Mini App-ul se oprește în fundal (iPhone) sau deschide ferestre noi la fiecare intrare (Android).
+// Deci la deschidere trimitem utilizatorul în browser (Chrome / Safari), cu linkul personal (web_sessions.py),
+// unde muzica merge fără probleme. Se poate refuza („Rămâi în Telegram”) și reporni din Profil.
+const AUTO_KEY = "autoBrowser", TG_TOKEN_KEY = "tgWebToken";
+function autoBrowserOn() { try { return localStorage.getItem(AUTO_KEY) !== "0"; } catch (e) { return true; } }
+function setAutoBrowser(on) { try { localStorage.setItem(AUTO_KEY, on ? "1" : "0"); } catch (e) {} }
+async function browserLink() {
+  // refolosim linkul personal (în bază rămâne doar hash-ul); unul nou doar dacă cel vechi nu mai e valabil
+  let tok = null;
+  try { tok = localStorage.getItem(TG_TOKEN_KEY); } catch (e) {}
+  if (tok) {
+    const r = await fetch("api/me", { headers: { "X-Web-Token": tok } }).catch(() => null);
+    if (!r || !r.ok) { log("[FIX] linkul personal salvat nu mai e valabil → cer altul"); tok = null; }
+  }
+  if (!tok) {
+    tok = (await api("api/web_link", {})).token;
+    try { localStorage.setItem(TG_TOKEN_KEY, tok); } catch (e) {}
+  }
+  const pl = startTarget();
+  return location.origin + location.pathname + (pl ? "?pl=" + pl : "") + "#t=" + tok;
+}
+function openInBrowser(link) {
+  log("[FIX] deschid în browser", IOS ? "safari" : "chrome");
+  try { tg.openLink(link, { try_browser: IOS ? "safari" : "chrome" }); }
+  catch (e) { window.open(link, "_blank"); }
+}
+let redirecting = false;
+// Browserul s-a deschis peste Telegram → închidem fereastra din Telegram (să nu rămână două playere).
+document.addEventListener("visibilitychange", () => {
+  if (redirecting && document.hidden) { log("[FIX] browserul e deschis → închid aplicația din Telegram"); try { tg.close(); } catch (e) {} }
+});
+async function autoRedirect(boot) {
+  if (WEB || !initData || !tg || !autoBrowserOn()) return false;
+  const box = $("goBrowser");
+  box.hidden = false;
+  let link;
+  try { link = await browserLink(); }
+  catch (e) { box.hidden = true; toast(e.message); return false; }
+  redirecting = true;
+  $("gbOpen").onclick = () => { haptic("medium"); redirecting = true; openInBrowser(link); };
+  $("gbStay").onclick = () => {
+    haptic();
+    redirecting = false;
+    setAutoBrowser(false);
+    box.hidden = true;
+    boot();
+  };
+  openInBrowser(link);          // încercare automată; dacă Telegram cere o atingere, rămâne butonul
+  return true;
+}
+$("webAuto").onclick = () => { haptic(); setAutoBrowser(!autoBrowserOn()); paintWebTexts(); };
 
 // ================================================================ distribuirea unui playlist
 function playlistLink(id) {
@@ -4160,13 +4239,17 @@ for (const b of document.querySelectorAll("nav#tabs button")) b.onclick = () => 
   if (!me.lang) return showLangPicker();
   lang = me.lang;
   applyTexts();
-  skeletonRows($("list"), 8);
-  loadSongs();
-  loadPlaylists();
-  restoreState();
-  openStartTarget();
-  connectEvents();
-  pollPlayer();
+  const boot = () => {
+    skeletonRows($("list"), 8);
+    loadSongs();
+    loadPlaylists();
+    restoreState();
+    openStartTarget();
+    connectEvents();
+    pollPlayer();
+  };
+  if (await autoRedirect(boot)) return;
+  boot();
 })();
 </script>
 </body>

@@ -58,7 +58,8 @@ _PLAYLISTS = {"playlists": [{"id": i, "name": f"Playlist cu nume lung numărul {
 
 FAKE = {"api/me": _ME, "api/stats": _STATS, "api/invites": _INVITES,
         "api/songs": {"songs": _SONGS, "total": len(_SONGS)}, "api/playlists": _PLAYLISTS,
-        "api/web_sessions": {"sessions": [], "limit": 5}}
+        "api/web_sessions": {"sessions": [], "limit": 5},
+        "api/web_link": {"token": "T" * 43, "days": 30, "id": 1}}
 
 PLAY = ("const s=window.__songs[0]; play(s, window.__songs, 'Test');")
 SCREENS = {
@@ -115,7 +116,8 @@ def find_chrome() -> str | None:
     return None
 
 
-def build_page(action: str, safari: bool = False, tg_extra: str = "", probe: str | None = None) -> str:
+def build_page(action: str, safari: bool = False, tg_extra: str = "", probe: str | None = None,
+               auto_browser: bool = False) -> str:
     """`probe`: expresie JS evaluată după acțiune; rezultatul ei înlocuiește măsurătorile (vezi run)."""
     html = INDEX.read_text(encoding="utf-8")
     html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', "")
@@ -123,12 +125,12 @@ def build_page(action: str, safari: bool = False, tg_extra: str = "", probe: str
 window.Telegram = { WebApp: { initData: "fake", initDataUnsafe: { user: { id: 1, first_name: "Alex" } },
   ready(){}, expand(){}, setHeaderColor(){}, setBackgroundColor(){}, setBottomBarColor(){}, disableVerticalSwipes(){},
   isVersionAtLeast(){ return true; }, BackButton: { show(){}, hide(){}, onClick(){} },
-  HapticFeedback: { impactOccurred(){}, notificationOccurred(){} }, openTelegramLink(){}, openLink(){},
+  HapticFeedback: { impactOccurred(){}, notificationOccurred(){} }, openTelegramLink(){}, openLink(u, o){ window.__opened = [u, o]; },
   enableClosingConfirmation(){}, disableClosingConfirmation(){}, onEvent(){}, %EXTRA% } };""".replace("%EXTRA%", tg_extra)
     measure = MEASURE if probe is None else (
         'parent.postMessage("__uimatrix" + JSON.stringify({ value: (() => { ' + probe + ' })() }), "*");')
     stub = f"""<style>*, *::before, *::after {{ transition: none !important; animation: none !important; }}</style><script>
-try {{ localStorage.setItem("theme", "telegram"); {'localStorage.setItem("webToken", "fake");' if safari else ''} }} catch (e) {{}}
+try {{ localStorage.setItem("theme", "telegram"); localStorage.setItem("autoBrowser", "{'1' if auto_browser else '0'}"); {'localStorage.setItem("webToken", "fake");' if safari else ''} }} catch (e) {{}}
 {tg}
 window.__songs = {json.dumps(_SONGS)};
 const FAKE = {json.dumps(FAKE)};
