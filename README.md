@@ -150,28 +150,45 @@ cea veche. Piesele din Radio încă nedescărcate se descarcă la rândul lor. P
 
 **Confirmare la închidere:** cât timp cântă muzica în aplicație, Telegram întreabă înainte s-o închidă.
 
-### Player în Safari (cântă în fundal, ca Spotify)
+### Playerul în browser (cântă în fundal, ca Spotify)
 
-Pe iPhone, Telegram oprește orice Mini App când ieși din el — nu se poate ocoli din aplicație. În
-browser însă muzica merge mai departe. **Profil → 🌐 Deschide în Safari / browser** face un **link personal**
-și îl deschide în browser; acolo ai aceeași bibliotecă, playlisturi, coadă, favorite, statistici și temă, iar
-muzica **cântă și cu ecranul blocat sau în alte aplicații**, trece singură la piesa următoare și are
-⏮ ⏯ ⏭ pe ecranul de blocare. Dacă linkul s-a deschis tot în Telegram: ⋯ → *Deschide în Safari*, sau
-**Copiază linkul personal** și lipește-l în Safari. În Safari: Partajează → **Adaugă pe ecranul principal**,
-și playerul se deschide ca o aplicație (manifest + iconițe).
+În Telegram, un Mini App se oprește când ieși din el (iPhone) sau deschide o fereastră nouă la fiecare intrare
+(Android). De aceea **aplicația deschisă din Telegram te trimite singură în browser** — Chrome pe Android, Safari
+pe iPhone — cu un **link personal**. Acolo ai aceeași bibliotecă, playlisturi, coadă, favorite, statistici și
+temă, iar muzica **cântă și cu ecranul blocat sau în alte aplicații**, trece singură la piesa următoare și are
+⏮ ⏯ ⏭ pe ecranul de blocare.
 
+- **Deschiderea automată:** la intrare apare „Se deschide playerul în browser…”; aplicația din Telegram se
+  închide singură când browserul o acoperă. Dacă browserul nu s-a deschis: **▶ Deschide în browser** (încă o
+  dată) sau **Copiază linkul**. **Rămâi în Telegram** ține minte alegerea; se poate reporni din Profil
+  („Deschid automat în browser: DA/NU”). Un link de playlist trimis cuiva se deschide direct pe playlist și în
+  browser (`?pl=<id>`). Linkul personal se refolosește (nu se face unul nou la fiecare deschidere).
+- **Copiază linkul personal** (Profil): arată linkul cu butonul **📋 Copiază** și pașii (deschide Chrome /
+  Safari, ține apăsat în bara de adresă → „Lipește și accesează”). Copierea se face la atingerea butonului,
+  pentru că WebView-ul Telegram de pe Android nu lasă copierea automată.
+- **📲 Pune pe ecranul principal** (Profil, în browser): pe **Android** pornește instalarea Chrome; pe
+  **iPhone** arată pașii din Safari (Partajează → „Adaugă pe ecranul principal” → „Adaugă”) — Safari nu
+  permite instalarea din pagină. Dacă pagina e deschisă în browserul din Telegram (nu în Safari), primul pas
+  e „Deschide pagina în Safari”. Pe iPhone, în Safari, întrebarea apare și singură o dată („Nu acum” → peste
+  14 zile, „Am adăugat” → niciodată). Manifest + iconițe: `/manifest.webmanifest`, `/icon-192.png`,
+  `/icon-512.png`, `/apple-touch-icon.png`.
+- **Mai multe ferestre** (aplicația deschisă de mai multe ori, sau Telegram + browser): cântă una singură.
+  Fereastra care nu cântă arată piesa care cântă în cealaltă, cu timpul ei, iar pauză / următoarea /
+  anterioara / derularea o comandă pe aceea; dacă pornești altă piesă, celelalte se opresc
+  (`player_sync.py`, `/api/player`, `/api/player/cmd`). Ferestrele întreabă serverul la 3 s și la revenire;
+  cu adresa fixă merg și evenimentele live (SSE).
 - **Securitate:** tokenul are 32 de octeți aleatori și stă în fragmentul adresei (`#t=…`), care nu ajunge la
-  server sau la tunel; în bază e salvat doar hash-ul lui (SHA-256). E valabil 30 de zile de la ultima
-  folosire, cel mult 5 dispozitive per utilizator (al 6-lea îl scoate pe cel mai vechi). Linkul e personal:
-  cine îl are ascultă în numele tău — nu-l trimite nimănui.
+  server; în bază e salvat doar hash-ul lui (SHA-256). E valabil 30 de zile de la ultima folosire, cel mult
+  5 dispozitive per utilizator (al 6-lea îl scoate pe cel mai vechi). Linkul e personal: cine îl are ascultă
+  în numele tău — nu-l trimite nimănui.
 - **Dispozitive conectate** (Profil): vezi unde e deschis playerul și **Deconectează** oricare; în browser
   ai și **Ieși de pe acest dispozitiv**. Când adminul scoate accesul cuiva (`/remove`), toate linkurile lui
   se anulează. Un link nou se poate cere doar din Telegram.
 - **În browser** sunetul nu trece prin egalizator și nu există trecere lină între piese (iOS ar opri sunetul
-  în fundal); restul merge la fel. Butonul „Ascultă în fundal” (prin chat) nu mai e necesar acolo.
-- **Fără domeniu fix** (tunelul gratuit) adresa se schimbă la fiecare repornire a botului, deci linkul vechi
-  din Safari / de pe ecranul principal nu mai merge: deschide-l din nou din Profil. Cu `WEBAPP_URL` (vezi
-  „Link fix cu domeniu propriu”) linkul rămâne același.
+  în fundal); restul merge la fel. Butonul „Ascultă în fundal” (prin chat) nu apare acolo.
+- **Adresa:** pe laptopul-server botul are adresă fixă (Tailscale Funnel, vezi mai jos), deci linkul și
+  iconița de pe ecranul principal merg mereu, și după actualizări sau reporniri. *Doar fără `WEBAPP_URL`*
+  (tunelul gratuit Cloudflare) adresa se schimbă la fiecare pornire și linkul trebuie redeschis din Telegram.
 
 ### Pe orice telefon
 
