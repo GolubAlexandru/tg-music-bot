@@ -435,6 +435,9 @@
   nav#tabs button .pip { width: 54px; height: 30px; border-radius: 999px; display: grid; place-items: center; transition: background .25s var(--ease); }
   nav#tabs button.on { color: var(--text); }
   nav#tabs button.on .pip { background: var(--accent-soft); color: var(--accent); }
+  nav#tabs button .pip { position: relative; }
+  nav#tabs button.has-update .pip::after { content: ""; position: absolute; top: 3px; right: 11px; width: 9px; height: 9px;
+    border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 2px var(--bg); }
 
   /* ---------- alegerea limbii ---------- */
   #langPick { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -798,6 +801,7 @@
       <li class="info-row"><span data-i="p_total"></span><span id="sTotal"></span></li>
       <li class="info-row"><span data-i="p_version"></span><span id="pVersion"></span></li>
     </ul>
+    <button class="pill ghost inv-send" id="appUpdate" style="margin-top:14px"></button>
     <ul class="rows options" id="homeRow" hidden style="margin-top:14px">
       <li id="homeBtn"><span class="flag" data-ic="home"></span><span class="name" id="homeLbl" data-i="home_screen"></span></li>
     </ul>
@@ -1134,7 +1138,7 @@ const I18N = {
     not_found: "Nu există sau nu ai acces.", bad_link: "Lipește un link valid (http…).",
     server_error: "Eroare de server ({s})",
     p_added: "adăugate", p_playlists: "playlisturi", p_since: "membru din",
-    p_total: "Melodii în bibliotecă", p_version: "Versiune", p_lang: "Limbă", p_account: "Cont",
+    p_total: "Melodii în bibliotecă", p_version: "Versiune", upd_btn: "🔄 Actualizează aplicația", upd_btn_new: "🔄 Actualizează la versiunea nouă", upd_available: "🆕 E o versiune nouă a aplicației — mergi la Profil → Actualizează.", upd_latest: "Ai deja ultima versiune ✓", p_lang: "Limbă", p_account: "Cont",
     bg_listen: "În fundal", bg_listen_full: "🎧 Ascultă în fundal",
     bg_hint: "Trimit coada în chat: apasă pe prima piesă și Telegram le cântă pe rând, și cu ecranul blocat.",
     bg_sending: "Trimit {n} piese în chat…", bad_queue: "Coada e goală.",
@@ -1245,7 +1249,7 @@ const I18N = {
     not_found: "Not found or no access.", bad_link: "Paste a valid link (http…).",
     server_error: "Server error ({s})",
     p_added: "added", p_playlists: "playlists", p_since: "member since",
-    p_total: "Songs in library", p_version: "Version", p_lang: "Language", p_account: "Account",
+    p_total: "Songs in library", p_version: "Version", upd_btn: "🔄 Update the app", upd_btn_new: "🔄 Update to the new version", upd_available: "🆕 A new version of the app is out — go to Profile → Update.", upd_latest: "You already have the latest version ✓", p_lang: "Language", p_account: "Account",
     bg_listen: "Background", bg_listen_full: "🎧 Listen in the background",
     bg_hint: "Sends the queue to the chat: tap the first song and Telegram plays them in order, even with the screen locked.",
     bg_sending: "Sending {n} songs to the chat…", bad_queue: "The queue is empty.",
@@ -1356,7 +1360,7 @@ const I18N = {
     not_found: "Не найдено или нет доступа.", bad_link: "Вставь корректную ссылку (http…).",
     server_error: "Ошибка сервера ({s})",
     p_added: "добавлено", p_playlists: "плейлистов", p_since: "с нами с",
-    p_total: "Песен в библиотеке", p_version: "Версия", p_lang: "Язык", p_account: "Аккаунт",
+    p_total: "Песен в библиотеке", p_version: "Версия", upd_btn: "🔄 Обновить приложение", upd_btn_new: "🔄 Обновить до новой версии", upd_available: "🆕 Вышла новая версия приложения — зайди в Профиль → Обновить.", upd_latest: "У тебя уже последняя версия ✓", p_lang: "Язык", p_account: "Аккаунт",
     bg_listen: "В фоне", bg_listen_full: "🎧 Слушать в фоне",
     bg_hint: "Отправлю очередь в чат: нажми на первую песню, и Telegram сыграет их подряд, даже с заблокированным экраном.",
     bg_sending: "Отправляю {n} песен в чат…", bad_queue: "Очередь пуста.",
@@ -3322,30 +3326,50 @@ window.addEventListener("pagehide", () => { if (!remote) fetch("api/player", { m
   headers: { "Content-Type": "application/json", ...(initData ? { "X-Init-Data": initData } : { "X-Web-Token": webToken }) },
   body: JSON.stringify({ iid: IID, song: null, playing: false }) }).catch(() => {}); });
 
-// ---------------- versiune nouă pe server → pagina se reîncarcă singură (doar când nu cântă)
-// Un tab din Safari / iconița de pe ecranul principal pot rămâne deschise zile întregi cu codul vechi.
+// ---------------- versiune nouă pe server: „Mergi la Profil → Actualizează”
+// Un tab din Safari, iconița de pe ecranul principal sau fereastra din Telegram pot rămâne deschise zile întregi cu
+// codul vechi. Fără piesă în player → se actualizează singură; altfel anunță (toast + punct roșu pe Profil) și
+// butonul din Profil reîncarcă (piesa și poziția se păstrează prin saveState/restoreState).
 const RELOAD_KEY = "lastAutoReload";
-async function checkForUpdate(reason) {
-  if (PAGE_VERSION === "dev") return;
-  let etag = null;
+let updateAvailable = false, updateToastShown = false;
+async function serverVersion() {
   try {
     const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" });
-    etag = (r.headers.get("ETag") || "").replace(/^W\//, "").replace(/"/g, "");
-  } catch (e) { return; }
-  if (!etag || etag === PAGE_VERSION) return;
-  if (current && !audio.paused) { log("[FIX] versiune nouă", etag, "— aștept pauza"); updatePending = true; return; }
-  let last = 0;
-  try { last = Number(sessionStorage.getItem(RELOAD_KEY) || 0); } catch (e) {}
-  if (Date.now() - last < 5 * 60000) return;            // fără bucle de reîncărcare
-  try { sessionStorage.setItem(RELOAD_KEY, String(Date.now())); } catch (e) {}
-  log("[FIX] versiune nouă", PAGE_VERSION, "→", etag, "(" + reason + ") — reîncarc");
+    return (r.headers.get("ETag") || "").replace(/^W\//, "").replace(/"/g, "") || null;
+  } catch (e) { return null; }
+}
+function reloadApp(reason) {
+  log("[FIX] actualizez aplicația:", reason);
   saveState(true);
+  try { sessionStorage.setItem(RELOAD_KEY, String(Date.now())); } catch (e) {}
   location.reload();
 }
-let updatePending = false;
+function paintUpdateBtn() {
+  const b = $("appUpdate");
+  if (!b) return;
+  b.textContent = T(updateAvailable ? "upd_btn_new" : "upd_btn");
+  b.classList.toggle("accent", updateAvailable);
+  b.classList.toggle("ghost", !updateAvailable);
+  const tabBtn = document.querySelector('nav#tabs button[data-tab="profile"]');
+  if (tabBtn) tabBtn.classList.toggle("has-update", updateAvailable);
+}
+async function checkForUpdate(reason) {
+  if (PAGE_VERSION === "dev") return false;
+  const v = await serverVersion();
+  if (!v || v === PAGE_VERSION) return false;
+  log("[FIX] versiune nouă pe server:", PAGE_VERSION, "→", v, "(" + reason + ")");
+  if (!current) {                                   // nimic în player → actualizare fără să deranjeze
+    let last = 0;
+    try { last = Number(sessionStorage.getItem(RELOAD_KEY) || 0); } catch (e) {}
+    if (Date.now() - last > 5 * 60000) { reloadApp("fără piesă în player"); return true; }
+  }
+  updateAvailable = true;
+  paintUpdateBtn();
+  if (!updateToastShown) { updateToastShown = true; toast(T("upd_available"), 6000); }
+  return true;
+}
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate("visible"); });
-onAudio("pause", () => { if (updatePending) checkForUpdate("pause"); });
-setInterval(() => checkForUpdate("interval"), 15 * 60000);
+setInterval(() => { if (!document.hidden) checkForUpdate("interval"); }, 5 * 60000);
 
 // ---------------- sincronizare la revenire: în fundal (Android) WebView-ul poate pierde evenimentele
 // play/pause sau trecerea la piesa următoare, iar playerul ar arăta „oprit” deși sunetul merge.
@@ -3911,6 +3935,13 @@ async function autoRedirect(boot) {
   return true;
 }
 $("webInstall").onclick = () => { haptic(); installApp(); };
+$("appUpdate").onclick = async () => {
+  haptic();
+  if (updateAvailable) return reloadApp("butonul din Profil");
+  const found = await checkForUpdate("butonul din Profil");
+  if (!found) toast(T("upd_latest"));
+  else if (updateAvailable) reloadApp("butonul din Profil");
+};
 $("webAuto").onclick = () => { haptic(); setAutoBrowser(!autoBrowserOn()); paintWebTexts(); };
 
 // ================================================================ distribuirea unui playlist
@@ -4136,6 +4167,7 @@ function renderProfile() {
   paintWebTexts();
   $("pId").textContent = (me && me.id) || (tgUser && tgUser.id) || "–";
   $("pVersion").textContent = "v" + PAGE_VERSION.slice(0, 7);
+  paintUpdateBtn();
   $("sAdded").textContent = me ? me.added : "–";
   $("sTotal").textContent = me ? me.total : "–";
   $("sPlaylists").textContent = playlists ? playlists.length : "–";

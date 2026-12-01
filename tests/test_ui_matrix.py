@@ -388,3 +388,48 @@ def test_profile_shows_the_page_version(tmp_path):
     v = _probe(tmp_path, 'showTab("profile");',
                'const e = document.getElementById("pVersion"); return e ? e.textContent : null;', safari=True)
     assert v and v.startswith("v")
+
+
+# ---------------------------------------------------------------- versiune nouă pe server
+_NEW_VERSION_HEAD = """
+  const realFetch = window.fetch;
+  window.fetch = (path, opts) => (opts && opts.method === "HEAD")
+    ? Promise.resolve({ ok: true, headers: { get: (h) => h.toLowerCase() === "etag" ? '"newversion0000"' : null } })
+    : realFetch(path, opts);
+"""
+
+
+def _with_version(tmp_path, action, probe, safari=True):
+    page = tmp_path / "upd.html"
+    html = ui_matrix.build_page(action, safari, "", probe).replace("__PAGE_VERSION__", "oldversion0000")
+    page.write_text(html, encoding="utf-8")
+    return ui_matrix.run(ui_matrix.find_chrome(), page, ui_matrix.VIEWPORTS["iphone-14"], None)["value"]
+
+
+def test_old_app_is_told_to_update_from_profile(tmp_path):
+    action = _NEW_VERSION_HEAD + """
+  play(window.__songs[0], window.__songs, "Test");               // o piesă în player → nu reîncarcă singură
+  // sursa falsă dă o eroare de redare (alt toast) → citim mesajul imediat după revenire
+  setTimeout(() => { document.dispatchEvent(new Event("visibilitychange")); }, 300);
+  setTimeout(() => { window.__t = document.getElementById("toast").textContent; showTab("profile"); }, 450);
+"""
+    res = _with_version(tmp_path, action, """
+      const tab = document.querySelector('nav#tabs button[data-tab="profile"]');
+      const b = document.getElementById("appUpdate");
+      return [tab.classList.contains("has-update"), !!b && !b.hidden, b ? b.textContent : null,
+              window.__t];""")
+    badge, visible, label, toast = res
+    assert badge is True and visible is True
+    assert "Actualizează" in label
+    assert "versiune nouă" in toast and "Profil" in toast
+
+
+def test_update_button_when_already_latest_says_so(tmp_path):
+    action = """
+  window.fetch = ((realFetch) => (path, opts) => (opts && opts.method === "HEAD")
+    ? Promise.resolve({ ok: true, headers: { get: () => '"oldversion0000"' } }) : realFetch(path, opts))(window.fetch);
+  showTab("profile");
+  setTimeout(() => document.getElementById("appUpdate").click(), 300);
+"""
+    toast = _with_version(tmp_path, action, 'return document.getElementById("toast").textContent;')
+    assert "ultima versiune" in toast
