@@ -796,6 +796,7 @@
     <ul class="rows">
       <li class="info-row"><span>Telegram ID</span><span id="pId"></span></li>
       <li class="info-row"><span data-i="p_total"></span><span id="sTotal"></span></li>
+      <li class="info-row"><span data-i="p_version"></span><span id="pVersion"></span></li>
     </ul>
     <ul class="rows options" id="homeRow" hidden style="margin-top:14px">
       <li id="homeBtn"><span class="flag" data-ic="home"></span><span class="name" id="homeLbl" data-i="home_screen"></span></li>
@@ -1133,7 +1134,7 @@ const I18N = {
     not_found: "Nu există sau nu ai acces.", bad_link: "Lipește un link valid (http…).",
     server_error: "Eroare de server ({s})",
     p_added: "adăugate", p_playlists: "playlisturi", p_since: "membru din",
-    p_total: "Melodii în bibliotecă", p_lang: "Limbă", p_account: "Cont",
+    p_total: "Melodii în bibliotecă", p_version: "Versiune", p_lang: "Limbă", p_account: "Cont",
     bg_listen: "În fundal", bg_listen_full: "🎧 Ascultă în fundal",
     bg_hint: "Trimit coada în chat: apasă pe prima piesă și Telegram le cântă pe rând, și cu ecranul blocat.",
     bg_sending: "Trimit {n} piese în chat…", bad_queue: "Coada e goală.",
@@ -1244,7 +1245,7 @@ const I18N = {
     not_found: "Not found or no access.", bad_link: "Paste a valid link (http…).",
     server_error: "Server error ({s})",
     p_added: "added", p_playlists: "playlists", p_since: "member since",
-    p_total: "Songs in library", p_lang: "Language", p_account: "Account",
+    p_total: "Songs in library", p_version: "Version", p_lang: "Language", p_account: "Account",
     bg_listen: "Background", bg_listen_full: "🎧 Listen in the background",
     bg_hint: "Sends the queue to the chat: tap the first song and Telegram plays them in order, even with the screen locked.",
     bg_sending: "Sending {n} songs to the chat…", bad_queue: "The queue is empty.",
@@ -1355,7 +1356,7 @@ const I18N = {
     not_found: "Не найдено или нет доступа.", bad_link: "Вставь корректную ссылку (http…).",
     server_error: "Ошибка сервера ({s})",
     p_added: "добавлено", p_playlists: "плейлистов", p_since: "с нами с",
-    p_total: "Песен в библиотеке", p_lang: "Язык", p_account: "Аккаунт",
+    p_total: "Песен в библиотеке", p_version: "Версия", p_lang: "Язык", p_account: "Аккаунт",
     bg_listen: "В фоне", bg_listen_full: "🎧 Слушать в фоне",
     bg_hint: "Отправлю очередь в чат: нажми на первую песню, и Telegram сыграет их подряд, даже с заблокированным экраном.",
     bg_sending: "Отправляю {n} песен в чат…", bad_queue: "Очередь пуста.",
@@ -1493,6 +1494,8 @@ if (!initData) {
   }
 }
 const WEB = !initData && !!webToken;
+// Versiunea paginii: serverul înlocuiește marcajul cu hash-ul fișierului (webapp.py, index)
+const PAGE_VERSION = "__PAGE_VERSION__".startsWith("__") ? "dev" : "__PAGE_VERSION__";
 // Doar iOS oprește Mini App-ul în fundal; pe Android Telegram cântă mai departe → butonul Safari doar pe iPhone/iPad.
 const IOS = (tg && tg.platform === "ios") || /iPhone|iPad|iPod/.test(navigator.userAgent)
   || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -2951,6 +2954,7 @@ function renderNowPlaying(song) {
       title: song.title, artist: song.artist, album: queueName || "",
       artwork: song.thumb ? [{ src: song.thumb, sizes: "320x320", type: "image/jpeg" }] : [],
     });
+    setupMediaActions();                        // iOS poate pierde acțiunile la o sursă nouă
   }
 }
 function stopPlayer() {
@@ -3318,6 +3322,31 @@ window.addEventListener("pagehide", () => { if (!remote) fetch("api/player", { m
   headers: { "Content-Type": "application/json", ...(initData ? { "X-Init-Data": initData } : { "X-Web-Token": webToken }) },
   body: JSON.stringify({ iid: IID, song: null, playing: false }) }).catch(() => {}); });
 
+// ---------------- versiune nouă pe server → pagina se reîncarcă singură (doar când nu cântă)
+// Un tab din Safari / iconița de pe ecranul principal pot rămâne deschise zile întregi cu codul vechi.
+const RELOAD_KEY = "lastAutoReload";
+async function checkForUpdate(reason) {
+  if (PAGE_VERSION === "dev") return;
+  let etag = null;
+  try {
+    const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" });
+    etag = (r.headers.get("ETag") || "").replace(/^W\//, "").replace(/"/g, "");
+  } catch (e) { return; }
+  if (!etag || etag === PAGE_VERSION) return;
+  if (current && !audio.paused) { log("[FIX] versiune nouă", etag, "— aștept pauza"); updatePending = true; return; }
+  let last = 0;
+  try { last = Number(sessionStorage.getItem(RELOAD_KEY) || 0); } catch (e) {}
+  if (Date.now() - last < 5 * 60000) return;            // fără bucle de reîncărcare
+  try { sessionStorage.setItem(RELOAD_KEY, String(Date.now())); } catch (e) {}
+  log("[FIX] versiune nouă", PAGE_VERSION, "→", etag, "(" + reason + ") — reîncarc");
+  saveState(true);
+  location.reload();
+}
+let updatePending = false;
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate("visible"); });
+onAudio("pause", () => { if (updatePending) checkForUpdate("pause"); });
+setInterval(() => checkForUpdate("interval"), 15 * 60000);
+
 // ---------------- sincronizare la revenire: în fundal (Android) WebView-ul poate pierde evenimentele
 // play/pause sau trecerea la piesa următoare, iar playerul ar arăta „oprit” deși sunetul merge.
 // Starea se recitește din elementele <audio> reale, nu din evenimente.
@@ -3531,7 +3560,10 @@ function openNp() {
 }
 function closeNp() { $("np").classList.remove("open"); closeLyrics(); }
 
-if ("mediaSession" in navigator) {
+// Butoanele de pe ecranul de blocare / Centrul de control. Apelată la pornire și la fiecare piesă nouă:
+// iOS poate reseta acțiunile când se schimbă sursa sunetului.
+function setupMediaActions() {
+  if (!("mediaSession" in navigator)) return;
   // unele browsere nu știu toate acțiunile și aruncă eroare → le setăm pe rând
   const setAction = (action, fn) => { try { navigator.mediaSession.setActionHandler(action, fn); } catch (e) {} };
   setAction("play", () => { ensureAudioGraph(); audio.play().catch(() => {}); });
@@ -3542,14 +3574,18 @@ if ("mediaSession" in navigator) {
   setAction("seekto", (d) => {
     if (d.fastSeek && audio.fastSeek) { audio.fastSeek(d.seekTime); updatePosition(true); } else seekTo(d.seekTime);
   });
-  // [FIX] iOS pune ⟲10/⟳10 în locul lui ⏮/⏭ pe ecranul de blocare dacă există seekbackward/seekforward →
-  // piesa nu se mai putea schimba din afara playerului. Pe iPhone/iPad le lăsăm deoparte (derularea rămâne).
-  if (IOS) log("[FIX] iOS: fără ⟲10/⟳10 pe ecranul de blocare, ca să apară ⏮/⏭");
-  else {
+  // [FIX] iOS pune ⟲10/⟳10 în locul lui ⏮/⏭ pe ecranul de blocare când există acțiuni de salt — și Safari le
+  // poate pune singur. Pe iPhone/iPad le scoatem EXPLICIT (null), ca să apară ⏮/⏭; derularea pe bară rămâne.
+  if (IOS) {
+    setAction("seekbackward", null);
+    setAction("seekforward", null);
+    log("[FIX] iOS: ⟲10/⟳10 scoase explicit, ⏮/⏭ active");
+  } else {
     setAction("seekbackward", (d) => seekTo(audio.currentTime - (d.seekOffset || 10)));
     setAction("seekforward", (d) => seekTo(audio.currentTime + (d.seekOffset || 10)));
   }
 }
+setupMediaActions();
 
 // ================================================================ culoarea copertei în player
 function hexToHsl(hex) {
@@ -4099,6 +4135,7 @@ function renderProfile() {
   $("pUser").textContent = uname ? "@" + uname : "";
   paintWebTexts();
   $("pId").textContent = (me && me.id) || (tgUser && tgUser.id) || "–";
+  $("pVersion").textContent = "v" + PAGE_VERSION.slice(0, 7);
   $("sAdded").textContent = me ? me.added : "–";
   $("sTotal").textContent = me ? me.total : "–";
   $("sPlaylists").textContent = playlists ? playlists.length : "–";

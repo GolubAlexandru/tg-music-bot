@@ -279,7 +279,10 @@ class MusicWebApp:
         key = (st.st_mtime_ns, st.st_size)
         if not self._page or self._page[0] != key:
             body = await asyncio.to_thread(path.read_bytes)
-            self._page = (key, f'"{hashlib.sha256(body).hexdigest()[:32]}"', body)
+            version = hashlib.sha256(body).hexdigest()[:32]
+            # pagina își știe versiunea → se reîncarcă singură când apare una nouă (index.html, checkForUpdate)
+            body = body.replace(b"__PAGE_VERSION__", version.encode())
+            self._page = (key, f'"{version}"', body)
         _, etag, body = self._page
         headers = {"ETag": etag, "Cache-Control": "no-cache"}
         wanted = [t.strip().removeprefix("W/") for t in request.headers.get("If-None-Match", "").split(",")]

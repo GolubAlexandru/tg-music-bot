@@ -258,3 +258,13 @@ def test_page_browser_mode_guards():
     assert '"X-Web-Token": webToken' in html and '"api/events?wt="' in html
     for lang_marker in ('web_open: "🌐 Deschide', 'web_open: "🌐 Open', 'web_open: "🌐 Открыть'):
         assert lang_marker in html
+
+
+def test_page_carries_its_version_equal_to_etag(rdb):
+    async def scenario(http, base):
+        async with http.get(base + "/") as r:
+            return r.headers["ETag"].strip('"'), await r.text()
+
+    etag, html = _run(rdb, scenario)
+    assert "__PAGE_VERSION__" not in html
+    assert f'const PAGE_VERSION = "{etag}".startsWith' in html

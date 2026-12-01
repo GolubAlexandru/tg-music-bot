@@ -347,8 +347,8 @@ def test_android_profile_button_hidden_without_install_prompt(tmp_path):
 # ---------------------------------------------------------------- butoanele de pe ecranul de blocare
 # iOS pune ⟲10/⟳10 în locul lui ⏮/⏭ dacă pagina înregistrează seekbackward/seekforward → pe iPhone
 # piesa nu se mai poate schimba din afara playerului (ecran blocat, Centrul de control).
-_MS_SPY = ('<script>window.__ms = {}; MediaSession.prototype.setActionHandler = function (a, f) '
-           '{ window.__ms[a] = typeof f === "function"; };</script>')
+_MS_SPY = ('<script>window.__ms = {}; window.__msCalls = []; MediaSession.prototype.setActionHandler = function (a, f) '
+           '{ window.__ms[a] = typeof f === "function"; window.__msCalls.push([a, typeof f === "function"]); };</script>')
 
 
 def _media_actions(tmp_path, ua, safari=True):
@@ -368,3 +368,23 @@ def test_iphone_lock_screen_gets_next_and_previous_not_skip_10s(tmp_path):
 def test_android_keeps_all_lock_screen_actions(tmp_path):
     ms = _media_actions(tmp_path, "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36")
     assert ms.get("nexttrack") and ms.get("previoustrack") and ms.get("seekforward")
+
+
+
+def test_iphone_explicitly_removes_skip_10s_and_reasserts_tracks_on_each_song(tmp_path):
+    """Safari pune singur ⟲10/⟳10 dacă nu sunt scoase explicit; la o piesă nouă iOS poate reseta acțiunile."""
+    page = tmp_path / "ms2.html"
+    action = ('window.__songs[0].src = "data:audio/mpeg,0"; window.__msCalls.length = 0;'
+              'play(window.__songs[0], window.__songs, "Test");')
+    html = ui_matrix.build_page(action, True, "", "return window.__msCalls;", ua=_IPHONE_UA).replace(
+        "<head>", "<head>" + _MS_SPY, 1)
+    page.write_text(html, encoding="utf-8")
+    calls = ui_matrix.run(ui_matrix.find_chrome(), page, ui_matrix.VIEWPORTS["iphone-14"], None)["value"]
+    assert ["seekforward", False] in calls and ["seekbackward", False] in calls     # scoase explicit (null)
+    assert ["nexttrack", True] in calls and ["previoustrack", True] in calls       # reconfirmate la piesa nouă
+
+
+def test_profile_shows_the_page_version(tmp_path):
+    v = _probe(tmp_path, 'showTab("profile");',
+               'const e = document.getElementById("pVersion"); return e ? e.textContent : null;', safari=True)
+    assert v and v.startswith("v")
