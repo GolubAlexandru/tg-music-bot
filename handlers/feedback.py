@@ -12,14 +12,14 @@ from aiogram.filters import Command, Filter
 from aiogram.types import CallbackQuery, Message, TelegramObject
 
 from i18n import all_variants, t
-from keyboards import feedback_done_keyboard
+from keyboards import MENU_KEYS, feedback_done_keyboard
 from services import feedback
 
 log = logging.getLogger("music_bot.feedback")
 
 router = Router(name="feedback")
 
-_MENU_KEYS = ("btn_history", "btn_random", "btn_search", "btn_profile", "btn_help")
+_MENU_KEYS = MENU_KEYS
 
 
 class InFeedback(Filter):
@@ -42,11 +42,13 @@ async def _start(bot: Bot, chat_id: int, user_id: int, kind: str, lang: str) -> 
 
 
 @router.message(Command("bug"))
+@router.message(F.text.in_(all_variants("btn_bug")))
 async def cmd_bug(message: Message, bot: Bot, lang: str) -> None:
     await _start(bot, message.chat.id, message.from_user.id, "bug", lang)
 
 
 @router.message(Command("idee", "idea"))
+@router.message(F.text.in_(all_variants("btn_idea")))
 async def cmd_idea(message: Message, bot: Bot, lang: str) -> None:
     await _start(bot, message.chat.id, message.from_user.id, "idea", lang)
 

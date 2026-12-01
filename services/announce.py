@@ -10,7 +10,7 @@ from aiogram.types import LinkPreviewOptions
 
 import access_control
 from i18n import t
-from keyboards import announce_keyboard
+from keyboards import announce_keyboard, main_menu
 from runtime import db
 
 log = logging.getLogger("music_bot.announce")
@@ -24,10 +24,16 @@ def recipients() -> list[tuple[int, str]]:
 
 
 async def send_one(bot: Bot, user_id: int, lang: str) -> bool:
+    main_sent = False                            # la o reîncercare nu retrimitem anunțul deja ajuns
     for attempt in (1, 2):
         try:
-            await bot.send_message(user_id, t(lang, "announce_text"), reply_markup=announce_keyboard(lang),
-                                   link_preview_options=LinkPreviewOptions(is_disabled=True))
+            if not main_sent:
+                await bot.send_message(user_id, t(lang, "announce_text"), reply_markup=announce_keyboard(lang),
+                                       link_preview_options=LinkPreviewOptions(is_disabled=True))
+                main_sent = True
+            # meniul de jos se schimbă doar când botul trimite unul nou → îl trimitem cu toate comenzile
+            await bot.send_message(user_id, t(lang, "menu_updated"),
+                                   reply_markup=main_menu(lang, access_control.is_admin(user_id)))
             return True
         except TelegramRetryAfter as exc:
             log.warning("Anunț: Telegram cere pauză %ss", exc.retry_after)

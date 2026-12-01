@@ -11,6 +11,7 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import CallbackQuery, LinkPreviewOptions, MenuButtonWebApp, Message, User, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
+import access_control
 import invites
 from services import bg_queue
 import runtime
@@ -38,7 +39,8 @@ async def set_menu_button(bot: Bot, chat_id: int, lang: str) -> None:
 async def send_help(bot: Bot, chat_id: int, lang: str) -> None:
     buttons = {k: t(lang, k) for k in ("btn_history", "btn_random", "btn_search", "btn_profile", "btn_help")}
     me = await bot.me()  # aiogram îl ține minte după primul apel
-    await bot.send_message(chat_id, t(lang, "help", bot=me.username, **buttons), reply_markup=main_menu(lang))
+    await bot.send_message(chat_id, t(lang, "help", bot=me.username, **buttons),
+                           reply_markup=main_menu(lang, access_control.is_admin(chat_id)))
     if kb := app_keyboard(lang):
         await bot.send_message(chat_id, t(lang, "app_prompt"), reply_markup=kb)
     await bot.send_message(chat_id, t(lang, "fb_prompt"), reply_markup=feedback_keyboard(lang))
@@ -53,7 +55,8 @@ async def apply_language(bot: Bot, user_id: int, new_lang: str) -> None:
         await bot.send_message(user_id, t(new_lang, "lang_set"))
         await send_help(bot, user_id, new_lang)
     else:
-        await bot.send_message(user_id, t(new_lang, "lang_set"), reply_markup=main_menu(new_lang))
+        await bot.send_message(user_id, t(new_lang, "lang_set"),
+                               reply_markup=main_menu(new_lang, access_control.is_admin(user_id)))
 
 
 async def send_profile(message: Message, user: User, lang: str) -> None:
@@ -95,6 +98,7 @@ async def cb_lang(callback: CallbackQuery, lang: str | None) -> None:
 
 
 @router.message(Command("limba", "language", "lang"))
+@router.message(F.text.in_(all_variants("btn_lang")))
 async def cmd_language(message: Message, lang: str) -> None:
     await message.answer(t(lang, "choose_lang"), reply_markup=lang_keyboard(lang))
 
@@ -130,6 +134,7 @@ async def cmd_start(message: Message, lang: str) -> None:
 
 
 @router.message(Command("invita", "invite"))
+@router.message(F.text.in_(all_variants("btn_invite")))
 async def cmd_invite(message: Message, bot: Bot, lang: str) -> None:
     """Link de invitație pentru un prieten (adminul tot confirmă accesul)."""
     try:
@@ -147,6 +152,7 @@ async def cmd_invite(message: Message, bot: Bot, lang: str) -> None:
 
 
 @router.message(Command("app"))
+@router.message(F.text.in_(all_variants("btn_app")))
 async def cmd_app(message: Message, lang: str) -> None:
     if kb := app_keyboard(lang):
         await message.answer(t(lang, "app_open"), reply_markup=kb)

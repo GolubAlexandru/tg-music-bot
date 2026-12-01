@@ -10,10 +10,11 @@ import handlers
 
 # Ordinea din vechiul bot.py (decoratorii suprapuși se înregistrează de jos în sus).
 EXPECTED_MESSAGE = [
-    "cmd_bug", "cmd_idea", "on_feedback",
-    "cmd_language", "cmd_profile", "cmd_profile",
-    "cmd_start_playlist", "cmd_start", "cmd_start", "cmd_start", "cmd_invite", "cmd_app",
-    "cmd_users", "cmd_allow", "cmd_remove", "cmd_update", "cmd_announce",
+    # fiecare comandă are și butonul ei din meniul de jos (al doilea handler, același nume)
+    "cmd_bug", "cmd_bug", "cmd_idea", "cmd_idea", "on_feedback",
+    "cmd_language", "cmd_language", "cmd_profile", "cmd_profile",
+    "cmd_start_playlist", "cmd_start", "cmd_start", "cmd_start", "cmd_invite", "cmd_invite", "cmd_app", "cmd_app",
+    "cmd_users", "cmd_users", "cmd_allow", "cmd_remove", "cmd_update", "btn_update", "cmd_announce", "cmd_announce",
     "btn_search", "cmd_history", "cmd_history", "cmd_search", "cmd_random", "cmd_random",
     "on_text", "on_audio_file", "on_recognize", "on_other",
 ]
@@ -47,3 +48,17 @@ def test_bot_module_imports_without_opening_db(monkeypatch):
     monkeypatch.setattr(runtime, "_db", None)
     import bot  # noqa: F401  — importul nu trebuie să deschidă baza (abia main() o face)
     assert runtime._db is None
+
+
+def test_bottom_menu_has_every_command():
+    from i18n import COMMAND_KEYS, LANGS, t
+    from keyboards import ADMIN_ROW, main_menu
+    for lang in LANGS:
+        user = [b.text for row in main_menu(lang).keyboard for b in row]
+        admin = [b.text for row in main_menu(lang, admin=True).keyboard for b in row]
+        assert len(user) == len(set(user)) == 10
+        assert admin[:10] == user and admin[10:] == [t(lang, k) for k in ADMIN_ROW]
+    # fiecare comandă din meniul Telegram are un buton (/start și /meniu = Ajutor)
+    covered = {"cmd_start", "cmd_menu", "cmd_app", "cmd_history", "cmd_search", "cmd_random", "cmd_profile",
+               "cmd_language", "cmd_invite", "cmd_bug", "cmd_idea"}
+    assert set(COMMAND_KEYS) == covered

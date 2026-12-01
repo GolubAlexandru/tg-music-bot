@@ -6,6 +6,7 @@ import html
 import logging
 import re
 
+import access_control
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject
@@ -27,7 +28,8 @@ router = Router(name="library")
 
 @router.message(F.text.in_(all_variants("btn_search")))
 async def btn_search(message: Message, lang: str) -> None:
-    await message.answer(t(lang, "search_prompt"), reply_markup=main_menu(lang))
+    await message.answer(t(lang, "search_prompt"),
+                         reply_markup=main_menu(lang, access_control.is_admin(message.from_user.id)))
 
 
 @router.message(Command("istoric", "history"))

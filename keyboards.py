@@ -8,13 +8,21 @@ from formatting import song_label
 from i18n import LANGS, t
 
 
-def main_menu(lang: str) -> ReplyKeyboardMarkup:
+MENU_ROWS = [
+    ["btn_history", "btn_random"],
+    ["btn_search", "btn_profile", "btn_help"],
+    ["btn_app", "btn_lang", "btn_invite"],
+    ["btn_bug", "btn_idea"],
+]
+ADMIN_ROW = ["btn_users", "btn_update", "btn_announce"]
+# toate butoanele meniului (inclusiv admin) — un raport de bug în curs se închide la apăsarea oricăruia
+MENU_KEYS = [k for row in MENU_ROWS + [ADMIN_ROW] for k in row]
+
+
+def main_menu(lang: str, admin: bool = False) -> ReplyKeyboardMarkup:
+    rows = MENU_ROWS + ([ADMIN_ROW] if admin else [])
     return ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text=t(lang, "btn_history")), KeyboardButton(text=t(lang, "btn_random"))],
-            [KeyboardButton(text=t(lang, "btn_search")), KeyboardButton(text=t(lang, "btn_profile")),
-             KeyboardButton(text=t(lang, "btn_help"))],
-        ],
+        keyboard=[[KeyboardButton(text=t(lang, key)) for key in row] for row in rows],
         resize_keyboard=True,
         is_persistent=True,
         input_field_placeholder=t(lang, "placeholder"),

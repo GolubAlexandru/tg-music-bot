@@ -16,9 +16,9 @@ from aiogram.types import CallbackQuery, Message, TelegramObject
 import access_control
 import config
 from access_control import Result
-from i18n import t
+from i18n import all_variants, t
 import runtime
-from keyboards import announce_confirm_keyboard, announce_keyboard, lang_keyboard
+from keyboards import announce_confirm_keyboard, announce_keyboard, lang_keyboard, update_keyboard
 from runtime import db, user_lang
 from services import announce, updater
 
@@ -116,6 +116,7 @@ async def cb_access(callback: CallbackQuery, bot: Bot, lang: str) -> None:
 # ---------------------------------------------------------------- comenzi
 
 @router.message(Command("users"), IsAdmin())
+@router.message(F.text.in_(all_variants("btn_users")), IsAdmin())
 async def cmd_users(message: Message, lang: str) -> None:
     rows = db.access_list()
     approved = [r for r in rows if r["access"] == access_control.APPROVED]
@@ -191,7 +192,14 @@ async def cmd_update(message: Message, bot: Bot, lang: str) -> None:
     runtime.spawn_bg(_do_update(bot, message.chat.id, lang))
 
 
+@router.message(F.text.in_(all_variants("btn_update")), IsAdmin())
+async def btn_update(message: Message, lang: str) -> None:
+    """Butonul din meniu cere întâi confirmare (/update pornește direct)."""
+    await message.answer(t(lang, "update_ask"), reply_markup=update_keyboard(lang))
+
+
 @router.message(Command("anunt", "announce"), IsAdmin())
+@router.message(F.text.in_(all_variants("btn_announce")), IsAdmin())
 async def cmd_announce(message: Message, lang: str) -> None:
     """Arată anunțul (cum îl vede fiecare) și cere confirmarea înainte de a-l trimite tuturor."""
     await message.answer(t(lang, "announce_text"), reply_markup=announce_keyboard(lang))
