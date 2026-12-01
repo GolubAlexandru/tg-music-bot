@@ -524,6 +524,15 @@ class Database:
                 (user_id, theme),
             )
 
+    def users_menu_outdated(self, sig: str) -> list[sqlite3.Row]:
+        with self._connect() as conn:
+            return conn.execute("SELECT user_id, lang FROM users WHERE lang IS NOT NULL "
+                                "AND (menu_sig IS NULL OR menu_sig != ?)", (sig,)).fetchall()
+
+    def set_menu_sig(self, user_id: int, sig: str) -> None:
+        with self._connect() as conn:
+            conn.execute("UPDATE users SET menu_sig = ? WHERE user_id = ?", (sig, user_id))
+
     def users_with_lang(self) -> list[sqlite3.Row]:
         with self._connect() as conn:
             return conn.execute("SELECT * FROM users WHERE lang IS NOT NULL").fetchall()

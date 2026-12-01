@@ -114,6 +114,12 @@ def m006_web_sessions(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_web_sessions_user ON web_sessions(user_id)")
 
 
+def m007_menu_signature(conn: sqlite3.Connection) -> None:
+    """Ce versiune a meniului de jos are fiecare utilizator (services/menu_sync.py)."""
+    if "menu_sig" not in _columns(conn, "users"):
+        conn.execute("ALTER TABLE users ADD COLUMN menu_sig TEXT")
+
+
 MIGRATIONS: list[tuple[int, Callable[[sqlite3.Connection], None]]] = [
     (1, m001_legacy_columns),
     (2, m002_playlist_source),
@@ -121,6 +127,7 @@ MIGRATIONS: list[tuple[int, Callable[[sqlite3.Connection], None]]] = [
     (4, m004_user_theme),
     (5, m005_invites),
     (6, m006_web_sessions),
+    (7, m007_menu_signature),
 ]
 LATEST_VERSION = MIGRATIONS[-1][0]
 

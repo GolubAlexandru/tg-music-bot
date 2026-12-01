@@ -34,6 +34,8 @@ async def send_one(bot: Bot, user_id: int, lang: str) -> bool:
             # meniul de jos se schimbă doar când botul trimite unul nou → îl trimitem cu toate comenzile
             await bot.send_message(user_id, t(lang, "menu_updated"),
                                    reply_markup=main_menu(lang, access_control.is_admin(user_id)))
+            from services import menu_sync      # import târziu: menu_sync importă tot din keyboards
+            menu_sync.mark(user_id)
             return True
         except TelegramRetryAfter as exc:
             log.warning("Anunț: Telegram cere pauză %ss", exc.retry_after)

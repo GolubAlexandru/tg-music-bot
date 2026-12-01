@@ -30,7 +30,7 @@ from handlers.profile import apply_language, set_menu_button
 from i18n import COMMAND_KEYS, COMMAND_NAMES, DEFAULT_LANG, LANGS, t
 from services.delivery import obtain_song, send_by_file_id
 from services.dispatch import handle_link
-from services import updater
+from services import menu_sync, updater
 from services.importing import import_link
 from webapp import MusicWebApp
 
@@ -155,6 +155,7 @@ async def main() -> int:
              len(config.ALLOWED_USER_IDS), len(access_control.approved_ids()))
     maint = asyncio.create_task(jobs.maintenance_loop(bot))  # nu blochează pornirea
     backfill = asyncio.create_task(jobs.color_backfill())
+    runtime.spawn_bg(menu_sync.sync_all(bot))                 # meniul de jos nou → la toți, silențios, o dată
     await send_restart_notice(bot)
     try:
         await dp.start_polling(bot)

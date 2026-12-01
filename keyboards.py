@@ -19,6 +19,13 @@ ADMIN_ROW = ["btn_users", "btn_update", "btn_announce"]
 MENU_KEYS = [k for row in MENU_ROWS + [ADMIN_ROW] for k in row] + ["btn_lang"]
 
 
+def menu_signature() -> str:
+    """Versiunea meniului de jos: se schimbă singură când se schimbă butoanele sau textele lor."""
+    import hashlib
+    labels = [t(lang, key) for lang in LANGS for row in MENU_ROWS + [ADMIN_ROW] for key in row]
+    return hashlib.sha1("|".join(labels).encode()).hexdigest()[:12]
+
+
 def main_menu(lang: str, admin: bool = False) -> ReplyKeyboardMarkup:
     rows = MENU_ROWS + ([ADMIN_ROW] if admin else [])
     return ReplyKeyboardMarkup(

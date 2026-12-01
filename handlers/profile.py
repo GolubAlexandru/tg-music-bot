@@ -13,7 +13,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import access_control
 import invites
-from services import bg_queue
+from services import bg_queue, menu_sync
 import runtime
 from formatting import format_date
 from i18n import LANGS, all_variants, t
@@ -37,6 +37,7 @@ async def send_help(bot: Bot, chat_id: int, lang: str) -> None:
     me = await bot.me()  # aiogram îl ține minte după primul apel
     await bot.send_message(chat_id, t(lang, "help", bot=me.username, **buttons),
                            reply_markup=main_menu(lang, access_control.is_admin(chat_id)))
+    menu_sync.mark(chat_id)
     if kb := app_keyboard(lang):
         await bot.send_message(chat_id, t(lang, "app_prompt"), reply_markup=kb)
     await bot.send_message(chat_id, t(lang, "fb_prompt"), reply_markup=feedback_keyboard(lang))
@@ -53,6 +54,7 @@ async def apply_language(bot: Bot, user_id: int, new_lang: str) -> None:
     else:
         await bot.send_message(user_id, t(new_lang, "lang_set"),
                                reply_markup=main_menu(new_lang, access_control.is_admin(user_id)))
+        menu_sync.mark(user_id)
 
 
 async def send_profile(message: Message, user: User, lang: str) -> None:
