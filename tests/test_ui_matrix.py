@@ -342,3 +342,29 @@ def test_android_profile_button_hidden_without_install_prompt(tmp_path):
     ua = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"
     vis, _, _ = _profile_install(tmp_path, ua)
     assert vis is False
+
+
+# ---------------------------------------------------------------- butoanele de pe ecranul de blocare
+# iOS pune ⟲10/⟳10 în locul lui ⏮/⏭ dacă pagina înregistrează seekbackward/seekforward → pe iPhone
+# piesa nu se mai poate schimba din afara playerului (ecran blocat, Centrul de control).
+_MS_SPY = ('<script>window.__ms = {}; MediaSession.prototype.setActionHandler = function (a, f) '
+           '{ window.__ms[a] = typeof f === "function"; };</script>')
+
+
+def _media_actions(tmp_path, ua, safari=True):
+    page = tmp_path / "ms.html"
+    html = ui_matrix.build_page("", safari, "", "return window.__ms;", ua=ua).replace("<head>", "<head>" + _MS_SPY, 1)
+    page.write_text(html, encoding="utf-8")
+    return ui_matrix.run(ui_matrix.find_chrome(), page, ui_matrix.VIEWPORTS["iphone-14"], None)["value"]
+
+
+def test_iphone_lock_screen_gets_next_and_previous_not_skip_10s(tmp_path):
+    ms = _media_actions(tmp_path, _IPHONE_UA)
+    assert ms.get("nexttrack") is True and ms.get("previoustrack") is True
+    assert not ms.get("seekforward") and not ms.get("seekbackward")
+    assert ms.get("seekto") is True                     # derularea pe bara de progres rămâne
+
+
+def test_android_keeps_all_lock_screen_actions(tmp_path):
+    ms = _media_actions(tmp_path, "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36")
+    assert ms.get("nexttrack") and ms.get("previoustrack") and ms.get("seekforward")

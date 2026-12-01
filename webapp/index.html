@@ -3542,8 +3542,13 @@ if ("mediaSession" in navigator) {
   setAction("seekto", (d) => {
     if (d.fastSeek && audio.fastSeek) { audio.fastSeek(d.seekTime); updatePosition(true); } else seekTo(d.seekTime);
   });
-  setAction("seekbackward", (d) => seekTo(audio.currentTime - (d.seekOffset || 10)));
-  setAction("seekforward", (d) => seekTo(audio.currentTime + (d.seekOffset || 10)));
+  // [FIX] iOS pune ⟲10/⟳10 în locul lui ⏮/⏭ pe ecranul de blocare dacă există seekbackward/seekforward →
+  // piesa nu se mai putea schimba din afara playerului. Pe iPhone/iPad le lăsăm deoparte (derularea rămâne).
+  if (IOS) log("[FIX] iOS: fără ⟲10/⟳10 pe ecranul de blocare, ca să apară ⏮/⏭");
+  else {
+    setAction("seekbackward", (d) => seekTo(audio.currentTime - (d.seekOffset || 10)));
+    setAction("seekforward", (d) => seekTo(audio.currentTime + (d.seekOffset || 10)));
+  }
 }
 
 // ================================================================ culoarea copertei în player
