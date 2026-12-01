@@ -883,6 +883,6 @@ class MusicWebApp:
         self.db.subscribe(events.bus.on_db_event)     # schimbările din bază → aplicațiile deschise
         runner = web.AppRunner(app, access_log=None, shutdown_timeout=3)
         await runner.setup()
-        await web.TCPSite(runner, "127.0.0.1", port).start()
-        log.info("Serverul aplicației ascultă pe http://127.0.0.1:%s", port)
+        await web.TCPSite(runner, config.WEBAPP_HOST, port).start()
+        log.info("Serverul aplicației ascultă pe http://%s:%s", config.WEBAPP_HOST, port)
         return runner

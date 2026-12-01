@@ -24,6 +24,11 @@ services:
       DATA_DIR: /data
       YTDLP_OVERLAY: /data/ytdlp
       TZ: ${TZ:-Europe/Chisinau}       # ora locală: backup-ul zilnic și rezumatul lunar (altfel UTC)
+      WEBAPP_HOST: 0.0.0.0             # în container; în afară e publicat doar pe 127.0.0.1 (mai jos)
+    # Adresa fixă (WEBAPP_URL): Tailscale Funnel / Caddy de pe gazdă → 127.0.0.1:WEBAPP_PORT → container.
+    # Doar pe 127.0.0.1: portul nu e vizibil din rețeaua locală sau din internet direct.
+    ports:
+      - "127.0.0.1:${WEBAPP_PORT:-8080}:${WEBAPP_PORT:-8080}"
     user: "${BOT_UID:-1000}:${BOT_GID:-1000}"
     volumes:
       - ./data:/data                # songs.db, cache/, backups/, logs/, spotify_token.json, ytdlp/, tmp/
