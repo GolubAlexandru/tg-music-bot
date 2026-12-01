@@ -303,3 +303,42 @@ def test_redirect_screen_explains_what_to_do_if_browser_did_not_open(tmp_path):
       return [g.textContent.includes("Chrome"), !!document.getElementById("gbCopy")];""",
                  tg_extra='platform: "android"', auto_browser=True)
     assert res == [True, True]
+
+
+# ---------------------------------------------------------------- buton „Pune pe ecranul principal” în Profil
+_INAPP_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"  # WebView, nu Safari
+
+
+def _profile_install(tmp_path, ua, extra=""):
+    page = tmp_path / "pi.html"
+    action = ('localStorage.setItem("a2hs", "done"); showTab("profile");' + extra +
+              'setTimeout(() => { const b = document.getElementById("webInstall"); window.__vis = !!b && !b.hidden;'
+              ' if (window.__vis) b.click(); }, 300);')
+    page.write_text(ui_matrix.build_page(action, True, "", """
+      const t = document.querySelector("#sheetRoot .sheet");
+      return [window.__vis, t ? t.textContent : null, window.__prompted || false];""", ua=ua), encoding="utf-8")
+    return ui_matrix.run(ui_matrix.find_chrome(), page, ui_matrix.VIEWPORTS["iphone-14"], None)["value"]
+
+
+def test_profile_button_shows_home_screen_steps_on_iphone_even_after_dismiss(tmp_path):
+    vis, sheet, _ = _profile_install(tmp_path, _IPHONE_UA)
+    assert vis is True and "Pune playerul pe ecranul principal" in sheet and "Partajează" in sheet
+
+
+def test_in_app_browser_on_iphone_first_says_open_in_safari(tmp_path):
+    vis, sheet, _ = _profile_install(tmp_path, _INAPP_UA)
+    assert vis is True and "Deschide pagina în Safari" in sheet
+
+
+def test_android_profile_button_uses_chrome_install_prompt(tmp_path):
+    ua = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"
+    extra = ('const ev = new Event("beforeinstallprompt"); ev.prompt = () => { window.__prompted = true; };'
+             ' ev.userChoice = Promise.resolve({ outcome: "accepted" }); window.dispatchEvent(ev);')
+    vis, _, prompted = _profile_install(tmp_path, ua, extra)
+    assert vis is True and prompted is True
+
+
+def test_android_profile_button_hidden_without_install_prompt(tmp_path):
+    ua = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"
+    vis, _, _ = _profile_install(tmp_path, ua)
+    assert vis is False

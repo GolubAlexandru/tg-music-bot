@@ -783,6 +783,7 @@
       <button class="pill accent inv-send" id="webOpen" data-i="web_open"></button>
       <button class="pill ghost inv-send" id="webCopy" data-i="web_copy"></button>
       <button class="pill ghost inv-send" id="webAuto"></button>
+      <button class="pill accent inv-send" id="webInstall" data-i="a2hs_btn" hidden></button>
       <div class="section-title" id="webDevTitle" data-i="web_devices" style="margin:14px 4px 8px" hidden></div>
       <ul class="rows" id="webDevices" hidden></ul>
       <button class="pill ghost inv-send" id="webLogout" data-i="web_logout" hidden style="margin-top:12px"></button>
@@ -1195,7 +1196,8 @@ const I18N = {
     a2hs_title: "Pune playerul pe ecranul principal", a2hs_step1: "Apasă butonul Partajează (pătratul cu săgeata în sus), jos sau sus în Safari",
     a2hs_step2: "Alege „Adaugă pe ecranul principal” (derulează puțin dacă nu-l vezi)", a2hs_step3: "Apasă „Adaugă” — apoi deschizi playerul de pe iconiță, ca o aplicație",
     a2hs_tunnel: "Atenție: botul nu are încă o adresă fixă, deci după o repornire a lui iconița trebuie pusă din nou.",
-    a2hs_done: "Am adăugat", a2hs_later: "Nu acum",
+    a2hs_done: "Am adăugat", a2hs_later: "Nu acum", a2hs_btn: "📲 Pune pe ecranul principal",
+    a2hs_safari_first: "Deschide pagina în Safari: apasă ⋯ sau pictograma busolă → „Deschide în Safari” (aici nu se poate pune pe ecran)",
     gb_title: "Se deschide playerul în browser…", gb_why: "Acolo muzica merge și în fundal, cu ecranul blocat, fără să se oprească.",
     gb_open: "▶ Deschide în browser", gb_stay: "Rămâi în Telegram", gb_auto_on: "Deschid automat în browser: DA", gb_auto_off: "Deschid automat în browser: NU",
     web_title: "Ascultă ca în Spotify", web_open: "🌐 Deschide în Safari / browser", web_copy: "Copiază linkul personal",
@@ -1305,7 +1307,8 @@ const I18N = {
     a2hs_title: "Put the player on your home screen", a2hs_step1: "Tap the Share button (square with an up arrow) at the bottom or top of Safari",
     a2hs_step2: "Choose “Add to Home Screen” (scroll a bit if you don't see it)", a2hs_step3: "Tap “Add” — then open the player from the icon, like an app",
     a2hs_tunnel: "Note: the bot doesn't have a fixed address yet, so after it restarts the icon has to be added again.",
-    a2hs_done: "I added it", a2hs_later: "Not now",
+    a2hs_done: "I added it", a2hs_later: "Not now", a2hs_btn: "📲 Add to home screen",
+    a2hs_safari_first: "Open the page in Safari: tap ⋯ or the compass icon → “Open in Safari” (it can't be added from here)",
     gb_title: "Opening the player in your browser…", gb_why: "There the music keeps playing in the background, even with the screen locked.",
     gb_open: "▶ Open in browser", gb_stay: "Stay in Telegram", gb_auto_on: "Open in browser automatically: ON", gb_auto_off: "Open in browser automatically: OFF",
     web_title: "Listen like Spotify", web_open: "🌐 Open in Safari / browser", web_copy: "Copy personal link",
@@ -1415,7 +1418,8 @@ const I18N = {
     a2hs_title: "Добавь плеер на экран «Домой»", a2hs_step1: "Нажми «Поделиться» (квадрат со стрелкой вверх) внизу или вверху Safari",
     a2hs_step2: "Выбери «На экран „Домой“» (пролистай, если не видно)", a2hs_step3: "Нажми «Добавить» — потом открывай плеер с иконки, как приложение",
     a2hs_tunnel: "Внимание: у бота пока нет постоянного адреса, после его перезапуска иконку нужно добавить заново.",
-    a2hs_done: "Добавил(а)", a2hs_later: "Не сейчас",
+    a2hs_done: "Добавил(а)", a2hs_later: "Не сейчас", a2hs_btn: "📲 На экран «Домой»",
+    a2hs_safari_first: "Открой страницу в Safari: нажми ⋯ или значок компаса → «Открыть в Safari» (отсюда добавить нельзя)",
     gb_title: "Открываю плеер в браузере…", gb_why: "Там музыка играет и в фоне, и с заблокированным экраном, не останавливаясь.",
     gb_open: "▶ Открыть в браузере", gb_stay: "Остаться в Telegram", gb_auto_on: "Открывать в браузере автоматически: ДА", gb_auto_off: "Открывать в браузере автоматически: НЕТ",
     web_title: "Слушать как в Spotify", web_open: "🌐 Открыть в Safari / браузере", web_copy: "Скопировать личную ссылку",
@@ -3646,6 +3650,7 @@ if (WEB) $("npListenBg").hidden = true;
 function paintWebTexts() {
   $("webTitle").hidden = $("webBox").hidden = false;
   $("webAuto").hidden = WEB;
+  paintInstallBtn();
   $("webAuto").textContent = T(autoBrowserOn() ? "gb_auto_on" : "gb_auto_off");
   $("webNote").textContent = WEB ? T("web_note_in")
     : T("web_note") + (me && me.fixed_url === false ? " " + T("web_note_tunnel") : "");
@@ -3769,15 +3774,41 @@ function shouldAskA2hs() {
   if (v === "done") return false;
   return !v || Date.now() - Number(v) > A2HS_LATER_DAYS * 864e5;
 }
-function askA2hs() {
-  if (!shouldAskA2hs()) return;
+// Safari adevărat are „Version/… Safari/”; browserul din Telegram/alte aplicații (WKWebView) nu — acolo
+// „Adaugă pe ecranul principal” nu există, deci întâi trebuie deschis în Safari.
+function isRealSafari() {
+  const ua = navigator.userAgent;
+  return /Safari\//.test(ua) && /Version\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|Telegram/.test(ua);
+}
+let installEvt = null;            // Android/Chrome: promptul de instalare, păstrat pentru butonul din Profil
+window.addEventListener("beforeinstallprompt", (e) => { installEvt = e; log("[FIX] Chrome poate instala aplicația"); paintInstallBtn(); });
+window.addEventListener("appinstalled", () => { installEvt = null; paintInstallBtn(); });
+function paintInstallBtn() {
+  const b = $("webInstall");
+  if (!b) return;
+  b.hidden = !(WEB && !isStandalone() && (installEvt || IOS));
+}
+function installApp() {
+  if (installEvt) {
+    const ev = installEvt;
+    installEvt = null;
+    try { ev.prompt(); } catch (e) {}
+    if (ev.userChoice) ev.userChoice.then((c) => log("[FIX] instalare:", c && c.outcome)).catch(() => {});
+    paintInstallBtn();
+    return;
+  }
+  askA2hs(true);
+}
+function askA2hs(force = false) {
+  if (!force && !shouldAskA2hs()) return;
   log("[FIX] întreb de ecranul principal (iPhone, Safari)");
   const remember = (v) => { try { localStorage.setItem(A2HS_KEY, v); } catch (e) {} };
   remember(String(Date.now()));                       // închis fără răspuns = „nu acum”
   const body = document.createElement("div");
   body.className = "sound a2hs";
   const ol = document.createElement("ol");
-  for (const k of ["a2hs_step1", "a2hs_step2", "a2hs_step3"]) { const li = document.createElement("li"); li.textContent = T(k); ol.append(li); }
+  const steps = (isRealSafari() ? [] : ["a2hs_safari_first"]).concat(["a2hs_step1", "a2hs_step2", "a2hs_step3"]);
+  for (const k of steps) { const li = document.createElement("li"); li.textContent = T(k); ol.append(li); }
   body.append(ol);
   if (me && me.fixed_url === false) { const p = document.createElement("p"); p.className = "web-only"; p.textContent = T("a2hs_tunnel"); body.append(p); }
   openSheet({ title: T("a2hs_title"), body, items: [
@@ -3838,6 +3869,7 @@ async function autoRedirect(boot) {
   openInBrowser(link);          // încercare automată; dacă Telegram cere o atingere, rămâne butonul
   return true;
 }
+$("webInstall").onclick = () => { haptic(); installApp(); };
 $("webAuto").onclick = () => { haptic(); setAutoBrowser(!autoBrowserOn()); paintWebTexts(); };
 
 // ================================================================ distribuirea unui playlist
