@@ -279,3 +279,27 @@ def test_home_screen_question_not_repeated_after_done(tmp_path):
         "<script>", '<script>localStorage.setItem("a2hs", "done");', 1)
     page.write_text(html, encoding="utf-8")
     assert ui_matrix.run(ui_matrix.find_chrome(), page, ui_matrix.VIEWPORTS["iphone-14"], None)["value"] is None
+
+
+# ---------------------------------------------------------------- copierea linkului personal (Android)
+def test_copy_link_shows_copy_button_and_steps_for_chrome(tmp_path):
+    action = """
+  showTab("profile");
+  setTimeout(() => document.getElementById("webCopy").click(), 200);
+  setTimeout(() => { const b = document.getElementById("linkCopyBtn"); if (b) b.click(); }, 900);
+"""
+    res = _probe(tmp_path, action, """
+      const s = document.querySelector("#sheetRoot .sheet");
+      return s ? [!!document.getElementById("linkCopyBtn"), s.textContent.includes("Chrome"),
+                  !s.textContent.includes("Safari"), (document.querySelector(".web-link") || {}).value || ""] : null;""",
+                 tg_extra='platform: "android"')
+    assert res is not None
+    has_btn, mentions_chrome, no_safari, link = res
+    assert has_btn and mentions_chrome and no_safari and link.endswith("#t=" + "T" * 43)
+
+
+def test_redirect_screen_explains_what_to_do_if_browser_did_not_open(tmp_path):
+    res = _probe(tmp_path, "", """const g = document.getElementById("goBrowser");
+      return [g.textContent.includes("Chrome"), !!document.getElementById("gbCopy")];""",
+                 tg_extra='platform: "android"', auto_browser=True)
+    assert res == [True, True]

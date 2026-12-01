@@ -419,6 +419,8 @@
   .web-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
     background: var(--accent-soft); color: var(--accent); vertical-align: 1px; }
   .web-link { width: 100%; padding: 12px; border-radius: 12px; border: 0; background: var(--soft); font-size: 13px; margin: 6px 0 12px; }
+  .link-steps { white-space: pre-line; color: var(--hint); font-size: 14.5px; line-height: 1.55; margin: 2px 0 12px; }
+  #linkCopyBtn { width: 100%; margin-bottom: 6px; }
   .a2hs ol { margin: 4px 0 6px; padding-left: 22px; line-height: 1.5; font-size: 15px; }
   .a2hs ol li { margin-bottom: 8px; }
   .a2hs .web-only { margin-top: 0; }
@@ -457,6 +459,7 @@
   #goBrowser h2 { margin: 0 0 8px; font-size: 21px; font-weight: 800; }
   #goBrowser p { margin: 0 0 22px; color: var(--hint); font-size: 14.5px; max-width: 320px; line-height: 1.45; }
   #goBrowser .choices { width: 100%; max-width: 340px; display: grid; gap: 4px; }
+  #goBrowser .gb-help { margin: 16px 0 0; font-size: 13px; }
 
   /* ---------- favorite ---------- */
   .filters { display: flex; gap: 8px; margin-top: 12px; }
@@ -1018,8 +1021,10 @@
   <p data-i="gb_why"></p>
   <div class="choices">
     <button class="pill accent wide" id="gbOpen" data-i="gb_open"></button>
+    <button class="pill ghost wide" id="gbCopy" data-i="gb_copy"></button>
     <button class="pill ghost wide" id="gbStay" data-i="gb_stay"></button>
   </div>
+  <p class="gb-help" data-i="gb_help"></p>
 </div>
 <div id="langPick" hidden>
   <div class="logo" data-ic="music"></div>
@@ -1194,11 +1199,15 @@ const I18N = {
     gb_title: "Se deschide playerul în browser…", gb_why: "Acolo muzica merge și în fundal, cu ecranul blocat, fără să se oprească.",
     gb_open: "▶ Deschide în browser", gb_stay: "Rămâi în Telegram", gb_auto_on: "Deschid automat în browser: DA", gb_auto_off: "Deschid automat în browser: NU",
     web_title: "Ascultă ca în Spotify", web_open: "🌐 Deschide în Safari / browser", web_copy: "Copiază linkul personal",
-    web_note: "În Telegram muzica se oprește când ieși din aplicație. Deschisă în Safari (sau alt browser), cântă și cu ecranul blocat, trece singură la piesa următoare și are butoane pe ecranul de blocare. Linkul e personal: nu-l da altcuiva. În Safari: Partajează → „Adaugă pe ecranul principal”.",
+    web_note: "În Telegram muzica se oprește când ieși din aplicație. Deschisă în {b} (sau alt browser), cântă și cu ecranul blocat, trece singură la piesa următoare și are butoane pe ecranul de blocare. Linkul e personal: nu-l da altcuiva. În Safari: Partajează → „Adaugă pe ecranul principal”.",
     web_note_tunnel: "Botul nu are încă o adresă fixă: după o repornire a botului, linkul vechi nu mai merge — deschide-l din nou de aici.",
     web_note_in: "Ești în playerul din browser: muzica merge și în fundal. Egalizatorul și trecerea lină între piese sunt doar în Telegram.",
-    web_open_hint: "Dacă s-a deschis tot în Telegram: apasă ⋯ (sus) → „Deschide în Safari”.",
-    web_copied: "Link copiat — lipește-l în Safari", web_copy_manual: "Copiază linkul și deschide-l în Safari:",
+    web_open_hint: "Dacă s-a deschis tot în Telegram: apasă ⋮ / ⋯ (sus) → „Deschide în {b}”.",
+    web_copied: "Link copiat ✓ Deschide {b}, ține apăsat în bara de adresă și alege „Lipește”.",
+    web_copy_steps: "1. Apasă „Copiază”.\n2. Deschide {b}.\n3. Ține apăsat în bara de adresă → „Lipește și accesează”.",
+    web_copy_btn: "📋 Copiază", web_copy_fail: "Nu s-a putut copia singur: ține apăsat pe linkul de mai sus → „Copiază”.",
+    gb_help: "Nu s-a deschis {b}? Apasă butonul de mai sus încă o dată. Dacă tot nu merge, copiază linkul și lipește-l în {b}.",
+    gb_copy: "Copiază linkul",
     web_devices: "Dispozitive conectate", web_this: "acesta", web_last: "folosit {d}", web_disconnect: "Deconectează",
     web_disconnect_q: "Deconectezi „{d}”? Linkul de pe el nu va mai merge.", web_logout: "Ieși de pe acest dispozitiv",
     web_logged_out: "Te-ai deconectat. Ca să asculți din nou aici, deschide linkul din Telegram (Profil → Deschide în Safari).",
@@ -1300,11 +1309,15 @@ const I18N = {
     gb_title: "Opening the player in your browser…", gb_why: "There the music keeps playing in the background, even with the screen locked.",
     gb_open: "▶ Open in browser", gb_stay: "Stay in Telegram", gb_auto_on: "Open in browser automatically: ON", gb_auto_off: "Open in browser automatically: OFF",
     web_title: "Listen like Spotify", web_open: "🌐 Open in Safari / browser", web_copy: "Copy personal link",
-    web_note: "In Telegram the music stops when you leave the app. Opened in Safari (or another browser), it keeps playing with the screen locked, moves to the next song by itself and has lock-screen controls. The link is personal: don't share it. In Safari: Share → “Add to Home Screen”.",
+    web_note: "In Telegram the music stops when you leave the app. Opened in {b} (or another browser), it keeps playing with the screen locked, moves to the next song by itself and has lock-screen controls. The link is personal: don't share it. In Safari: Share → “Add to Home Screen”.",
     web_note_tunnel: "The bot doesn't have a fixed address yet: after the bot restarts, the old link stops working — open it again from here.",
     web_note_in: "You're in the browser player: music keeps playing in the background. The equalizer and crossfade are only in Telegram.",
-    web_open_hint: "If it opened inside Telegram: tap ⋯ (top) → “Open in Safari”.",
-    web_copied: "Link copied — paste it into Safari", web_copy_manual: "Copy the link and open it in Safari:",
+    web_open_hint: "If it opened inside Telegram: tap ⋮ / ⋯ (top) → “Open in {b}”.",
+    web_copied: "Link copied ✓ Open {b}, long-press the address bar and choose “Paste”.",
+    web_copy_steps: "1. Tap “Copy”.\n2. Open {b}.\n3. Long-press the address bar → “Paste and go”.",
+    web_copy_btn: "📋 Copy", web_copy_fail: "Couldn't copy automatically: long-press the link above → “Copy”.",
+    gb_help: "{b} didn't open? Tap the button above once more. If it still doesn't work, copy the link and paste it into {b}.",
+    gb_copy: "Copy link",
     web_devices: "Connected devices", web_this: "this one", web_last: "used {d}", web_disconnect: "Disconnect",
     web_disconnect_q: "Disconnect “{d}”? Its link will stop working.", web_logout: "Log out on this device",
     web_logged_out: "You're logged out. To listen here again, open the link from Telegram (Profile → Open in Safari).",
@@ -1406,11 +1419,15 @@ const I18N = {
     gb_title: "Открываю плеер в браузере…", gb_why: "Там музыка играет и в фоне, и с заблокированным экраном, не останавливаясь.",
     gb_open: "▶ Открыть в браузере", gb_stay: "Остаться в Telegram", gb_auto_on: "Открывать в браузере автоматически: ДА", gb_auto_off: "Открывать в браузере автоматически: НЕТ",
     web_title: "Слушать как в Spotify", web_open: "🌐 Открыть в Safari / браузере", web_copy: "Скопировать личную ссылку",
-    web_note: "В Telegram музыка останавливается, когда выходишь из приложения. В Safari (или другом браузере) она играет и с заблокированным экраном, сама переходит к следующей песне и управляется с экрана блокировки. Ссылка личная — никому её не давай. В Safari: Поделиться → «На экран „Домой“».",
+    web_note: "В Telegram музыка останавливается, когда выходишь из приложения. В {b} (или другом браузере) она играет и с заблокированным экраном, сама переходит к следующей песне и управляется с экрана блокировки. Ссылка личная — никому её не давай. В Safari: Поделиться → «На экран „Домой“».",
     web_note_tunnel: "У бота пока нет постоянного адреса: после перезапуска бота старая ссылка перестаёт работать — открой её снова отсюда.",
     web_note_in: "Ты в плеере в браузере: музыка играет и в фоне. Эквалайзер и плавный переход между треками — только в Telegram.",
-    web_open_hint: "Если открылось внутри Telegram: нажми ⋯ (вверху) → «Открыть в Safari».",
-    web_copied: "Ссылка скопирована — вставь её в Safari", web_copy_manual: "Скопируй ссылку и открой её в Safari:",
+    web_open_hint: "Если открылось внутри Telegram: нажми ⋮ / ⋯ (вверху) → «Открыть в {b}».",
+    web_copied: "Ссылка скопирована ✓ Открой {b}, зажми адресную строку и выбери «Вставить».",
+    web_copy_steps: "1. Нажми «Копировать».\n2. Открой {b}.\n3. Зажми адресную строку → «Вставить и перейти».",
+    web_copy_btn: "📋 Копировать", web_copy_fail: "Не получилось скопировать само: зажми ссылку выше → «Копировать».",
+    gb_help: "{b} не открылся? Нажми кнопку выше ещё раз. Если не помогает — скопируй ссылку и вставь её в {b}.",
+    gb_copy: "Скопировать ссылку",
     web_devices: "Подключённые устройства", web_this: "это", web_last: "использовано {d}", web_disconnect: "Отключить",
     web_disconnect_q: "Отключить «{d}»? Ссылка на нём перестанет работать.", web_logout: "Выйти на этом устройстве",
     web_logged_out: "Ты вышел(а). Чтобы снова слушать здесь, открой ссылку из Telegram (Профиль → Открыть в Safari).",
@@ -1489,6 +1506,11 @@ let lang = (() => {
 })();
 function T(key, params = {}) {
   let s = (I18N[lang] && I18N[lang][key]) ?? I18N.en[key] ?? key;
+  if (s.includes("{b}") && params.b === undefined) {
+    let b = "Chrome";
+    try { if (IOS) b = "Safari"; } catch (e) {}          // IOS e definit mai jos în script
+    s = s.split("{b}").join(b);
+  }
   for (const [k, v] of Object.entries(params)) s = s.replace("{" + k + "}", v);
   return s;
 }
@@ -3652,22 +3674,33 @@ $("webOpen").onclick = async () => {
     loadWebDevices();
   } catch (e) { toast(e.message); } finally { $("webOpen").disabled = false; }
 };
+// Linkul personal, cu buton „Copiază” și pașii. Copierea se face la atingerea butonului (gestul utilizatorului):
+// după o cerere la server, WebView-ul Telegram (Android) nu mai lasă copierea automată.
+function showLinkSheet(link) {
+  const body = document.createElement("div");
+  body.className = "sound";
+  const steps = document.createElement("p"); steps.className = "link-steps"; steps.textContent = T("web_copy_steps");
+  const inp = document.createElement("input"); inp.className = "web-link"; inp.readOnly = true; inp.value = link;
+  inp.onfocus = () => inp.select();
+  const btn = document.createElement("button"); btn.className = "pill accent"; btn.id = "linkCopyBtn"; btn.textContent = T("web_copy_btn");
+  btn.onclick = () => copyText(link, inp);
+  body.append(steps, inp, btn);
+  openSheet({ title: T("web_copy"), body });
+}
+async function copyText(text, inp) {
+  haptic();
+  try { await navigator.clipboard.writeText(text); log("[FIX] link copiat (clipboard)"); return toast(T("web_copied"), 5000); } catch (e) {}
+  try {
+    inp.focus(); inp.select(); inp.setSelectionRange(0, text.length);
+    if (document.execCommand("copy")) { log("[FIX] link copiat (execCommand)"); return toast(T("web_copied"), 5000); }
+  } catch (e) {}
+  log("[FIX] copierea automată nu merge → instrucțiuni");
+  toast(T("web_copy_fail"), 6000);
+}
 $("webCopy").onclick = async () => {
   haptic();
   try {
-    const link = await newWebLink();
-    try { await navigator.clipboard.writeText(link); toast(T("web_copied"), 3500); }
-    catch (e) {
-      // după un apel la server, unele webview-uri nu mai permit copierea automată → linkul, gata selectat
-      const body = document.createElement("div");
-      body.className = "sound";
-      const p = document.createElement("p"); p.className = "web-only"; p.textContent = T("web_copy_manual");
-      const inp = document.createElement("input"); inp.className = "web-link"; inp.readOnly = true; inp.value = link;
-      inp.onfocus = () => inp.select();
-      body.append(p, inp);
-      openSheet({ title: T("web_copy"), body });
-      setTimeout(() => { inp.focus(); inp.select(); }, 350);
-    }
+    showLinkSheet(await newWebLink());
     loadWebDevices();
   } catch (e) { toast(e.message); }
 };
@@ -3794,6 +3827,7 @@ async function autoRedirect(boot) {
   catch (e) { box.hidden = true; toast(e.message); return false; }
   redirecting = true;
   $("gbOpen").onclick = () => { haptic("medium"); redirecting = true; openInBrowser(link); };
+  $("gbCopy").onclick = () => { redirecting = false; showLinkSheet(link); };
   $("gbStay").onclick = () => {
     haptic();
     redirecting = false;
