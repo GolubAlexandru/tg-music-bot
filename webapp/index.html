@@ -419,6 +419,9 @@
   .web-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
     background: var(--accent-soft); color: var(--accent); vertical-align: 1px; }
   .web-link { width: 100%; padding: 12px; border-radius: 12px; border: 0; background: var(--soft); font-size: 13px; margin: 6px 0 12px; }
+  .a2hs ol { margin: 4px 0 6px; padding-left: 22px; line-height: 1.5; font-size: 15px; }
+  .a2hs ol li { margin-bottom: 8px; }
+  .a2hs .web-only { margin-top: 0; }
   .sound .web-only { color: var(--hint); font-size: 13.5px; line-height: 1.45; margin: 6px 0 0; }
 
   /* ---------- bara de jos ---------- */
@@ -1184,6 +1187,10 @@ const I18N = {
     crossfade: "Trecere între piese", crossfade_off: "Oprită",
     share: "Distribuie", share_text: "Ascultă playlistul „{t}”", link_copied: "Linkul a fost copiat",
     share_private: "Playlistul e privat. Îl fac public, ca să-l poată deschide cei care primesc linkul?",
+    a2hs_title: "Pune playerul pe ecranul principal", a2hs_step1: "Apasă butonul Partajează (pătratul cu săgeata în sus), jos sau sus în Safari",
+    a2hs_step2: "Alege „Adaugă pe ecranul principal” (derulează puțin dacă nu-l vezi)", a2hs_step3: "Apasă „Adaugă” — apoi deschizi playerul de pe iconiță, ca o aplicație",
+    a2hs_tunnel: "Atenție: botul nu are încă o adresă fixă, deci după o repornire a lui iconița trebuie pusă din nou.",
+    a2hs_done: "Am adăugat", a2hs_later: "Nu acum",
     gb_title: "Se deschide playerul în browser…", gb_why: "Acolo muzica merge și în fundal, cu ecranul blocat, fără să se oprească.",
     gb_open: "▶ Deschide în browser", gb_stay: "Rămâi în Telegram", gb_auto_on: "Deschid automat în browser: DA", gb_auto_off: "Deschid automat în browser: NU",
     web_title: "Ascultă ca în Spotify", web_open: "🌐 Deschide în Safari / browser", web_copy: "Copiază linkul personal",
@@ -1286,6 +1293,10 @@ const I18N = {
     crossfade: "Crossfade", crossfade_off: "Off",
     share: "Share", share_text: "Listen to the playlist “{t}”", link_copied: "Link copied",
     share_private: "This playlist is private. Make it public so people with the link can open it?",
+    a2hs_title: "Put the player on your home screen", a2hs_step1: "Tap the Share button (square with an up arrow) at the bottom or top of Safari",
+    a2hs_step2: "Choose “Add to Home Screen” (scroll a bit if you don't see it)", a2hs_step3: "Tap “Add” — then open the player from the icon, like an app",
+    a2hs_tunnel: "Note: the bot doesn't have a fixed address yet, so after it restarts the icon has to be added again.",
+    a2hs_done: "I added it", a2hs_later: "Not now",
     gb_title: "Opening the player in your browser…", gb_why: "There the music keeps playing in the background, even with the screen locked.",
     gb_open: "▶ Open in browser", gb_stay: "Stay in Telegram", gb_auto_on: "Open in browser automatically: ON", gb_auto_off: "Open in browser automatically: OFF",
     web_title: "Listen like Spotify", web_open: "🌐 Open in Safari / browser", web_copy: "Copy personal link",
@@ -1388,6 +1399,10 @@ const I18N = {
     crossfade: "Плавный переход", crossfade_off: "Выкл.",
     share: "Поделиться", share_text: "Послушай плейлист «{t}»", link_copied: "Ссылка скопирована",
     share_private: "Плейлист приватный. Сделать его публичным, чтобы его могли открыть по ссылке?",
+    a2hs_title: "Добавь плеер на экран «Домой»", a2hs_step1: "Нажми «Поделиться» (квадрат со стрелкой вверх) внизу или вверху Safari",
+    a2hs_step2: "Выбери «На экран „Домой“» (пролистай, если не видно)", a2hs_step3: "Нажми «Добавить» — потом открывай плеер с иконки, как приложение",
+    a2hs_tunnel: "Внимание: у бота пока нет постоянного адреса, после его перезапуска иконку нужно добавить заново.",
+    a2hs_done: "Добавил(а)", a2hs_later: "Не сейчас",
     gb_title: "Открываю плеер в браузере…", gb_why: "Там музыка играет и в фоне, и с заблокированным экраном, не останавливаясь.",
     gb_open: "▶ Открыть в браузере", gb_stay: "Остаться в Telegram", gb_auto_on: "Открывать в браузере автоматически: ДА", gb_auto_off: "Открывать в браузере автоматически: НЕТ",
     web_title: "Слушать как в Spotify", web_open: "🌐 Открыть в Safari / браузере", web_copy: "Скопировать личную ссылку",
@@ -3707,6 +3722,37 @@ async function loadWebDevices() {
   }
 }
 
+// ================================================================ iPhone: „Pune pe ecranul principal”
+// Pe Android, Chrome întreabă singur (manifest + iconițe). Safari pe iPhone nu are așa ceva → întrebăm noi,
+// doar în Safari (nu în Telegram și nu dacă playerul e deja deschis de pe iconiță).
+const A2HS_KEY = "a2hs", A2HS_LATER_DAYS = 14;
+function isStandalone() {
+  return navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+}
+function shouldAskA2hs() {
+  if (!WEB || !IOS || isStandalone()) return false;
+  let v = null;
+  try { v = localStorage.getItem(A2HS_KEY); } catch (e) {}
+  if (v === "done") return false;
+  return !v || Date.now() - Number(v) > A2HS_LATER_DAYS * 864e5;
+}
+function askA2hs() {
+  if (!shouldAskA2hs()) return;
+  log("[FIX] întreb de ecranul principal (iPhone, Safari)");
+  const remember = (v) => { try { localStorage.setItem(A2HS_KEY, v); } catch (e) {} };
+  remember(String(Date.now()));                       // închis fără răspuns = „nu acum”
+  const body = document.createElement("div");
+  body.className = "sound a2hs";
+  const ol = document.createElement("ol");
+  for (const k of ["a2hs_step1", "a2hs_step2", "a2hs_step3"]) { const li = document.createElement("li"); li.textContent = T(k); ol.append(li); }
+  body.append(ol);
+  if (me && me.fixed_url === false) { const p = document.createElement("p"); p.className = "web-only"; p.textContent = T("a2hs_tunnel"); body.append(p); }
+  openSheet({ title: T("a2hs_title"), body, items: [
+    { ic: "check", text: T("a2hs_done"), run: () => remember("done") },
+    { ic: "x", text: T("a2hs_later"), run: () => remember(String(Date.now())) },
+  ] });
+}
+
 // ================================================================ deschiderea automată în browser
 // În Telegram, Mini App-ul se oprește în fundal (iPhone) sau deschide ferestre noi la fiecare intrare (Android).
 // Deci la deschidere trimitem utilizatorul în browser (Chrome / Safari), cu linkul personal (web_sessions.py),
@@ -4250,6 +4296,7 @@ for (const b of document.querySelectorAll("nav#tabs button")) b.onclick = () => 
   };
   if (await autoRedirect(boot)) return;
   boot();
+  setTimeout(askA2hs, 1500);
 })();
 </script>
 </body>

@@ -117,7 +117,7 @@ def find_chrome() -> str | None:
 
 
 def build_page(action: str, safari: bool = False, tg_extra: str = "", probe: str | None = None,
-               auto_browser: bool = False) -> str:
+               auto_browser: bool = False, ua: str | None = None) -> str:
     """`probe`: expresie JS evaluată după acțiune; rezultatul ei înlocuiește măsurătorile (vezi run)."""
     html = INDEX.read_text(encoding="utf-8")
     html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', "")
@@ -130,6 +130,7 @@ window.Telegram = { WebApp: { initData: "fake", initDataUnsafe: { user: { id: 1,
     measure = MEASURE if probe is None else (
         'parent.postMessage("__uimatrix" + JSON.stringify({ value: (() => { ' + probe + ' })() }), "*");')
     stub = f"""<style>*, *::before, *::after {{ transition: none !important; animation: none !important; }}</style><script>
+{'Object.defineProperty(navigator, "userAgent", { get: () => ' + json.dumps(ua) + ' });' if ua else ''}
 try {{ localStorage.setItem("theme", "telegram"); localStorage.setItem("autoBrowser", "{'1' if auto_browser else '0'}"); {'localStorage.setItem("webToken", "fake");' if safari else ''} }} catch (e) {{}}
 {tg}
 window.__songs = {json.dumps(_SONGS)};

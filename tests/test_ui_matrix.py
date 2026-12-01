@@ -245,3 +245,37 @@ def test_stay_in_telegram_loads_library_and_is_remembered(tmp_path):
 def test_no_redirect_inside_browser(tmp_path):
     assert _probe(tmp_path, "", 'return !document.getElementById("goBrowser") || document.getElementById("goBrowser").hidden;',
                   safari=True) is True
+
+
+# ---------------------------------------------------------------- iPhone: „Pune pe ecranul principal”
+_IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1"
+_SHEET = 'const t = document.querySelector("#sheetRoot .s-title"); return t ? t.textContent : null;'
+
+
+def _a2hs(tmp_path, action="", ua=_IPHONE_UA, safari=True):
+    page = tmp_path / "a2hs.html"
+    page.write_text(ui_matrix.build_page(action, safari, "", _SHEET, ua=ua), encoding="utf-8")
+    res = ui_matrix.run(ui_matrix.find_chrome(), page, ui_matrix.VIEWPORTS["iphone-14"], None)
+    return res["value"]
+
+
+def test_iphone_safari_asks_to_add_to_home_screen(tmp_path):
+    assert _a2hs(tmp_path) == "Pune playerul pe ecranul principal"
+
+
+def test_no_home_screen_question_when_already_added_or_not_iphone(tmp_path):
+    assert _a2hs(tmp_path, ua="Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile Safari/537.36") is None
+    # deja pe ecranul principal (aplicația pornită de pe iconiță)
+    page = tmp_path / "s.html"
+    html = ui_matrix.build_page("", True, "", _SHEET, ua=_IPHONE_UA).replace(
+        "<script>", '<script>Object.defineProperty(navigator, "standalone", { get: () => true });', 1)
+    page.write_text(html, encoding="utf-8")
+    assert ui_matrix.run(ui_matrix.find_chrome(), page, ui_matrix.VIEWPORTS["iphone-14"], None)["value"] is None
+
+
+def test_home_screen_question_not_repeated_after_done(tmp_path):
+    page = tmp_path / "d.html"
+    html = ui_matrix.build_page("", True, "", _SHEET, ua=_IPHONE_UA).replace(
+        "<script>", '<script>localStorage.setItem("a2hs", "done");', 1)
+    page.write_text(html, encoding="utf-8")
+    assert ui_matrix.run(ui_matrix.find_chrome(), page, ui_matrix.VIEWPORTS["iphone-14"], None)["value"] is None
