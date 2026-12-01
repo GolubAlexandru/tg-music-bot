@@ -16,7 +16,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import BotCommand, BotCommandScopeChat, MenuButtonDefault, MenuButtonWebApp, WebAppInfo
+from aiogram.types import BotCommand, BotCommandScopeChat, MenuButtonCommands, MenuButtonDefault
 
 import access_control
 import config
@@ -73,9 +73,8 @@ async def start_webapp(bot: Bot):
 
     webapp_url = url.rstrip("/") + "/"
     runtime.set_webapp_url(webapp_url)
-    await bot.set_chat_menu_button(
-        menu_button=MenuButtonWebApp(text=t(DEFAULT_LANG, "menu_btn"), web_app=WebAppInfo(url=webapp_url))
-    )
+    # „Menu” nativ: lista comenzilor (playerul primul); playerul se deschide cu /app sau butonul 🎵 Player
+    await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
     for user in runtime.db.users_with_lang():
         if access_control.is_allowed(user["user_id"]):   # nu și celor scoși / refuzați
             await set_menu_button(bot, user["user_id"], user["lang"])

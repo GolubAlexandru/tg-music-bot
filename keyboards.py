@@ -9,14 +9,14 @@ from i18n import LANGS, t
 
 
 MENU_ROWS = [
-    ["btn_history", "btn_random"],
+    ["btn_app", "btn_history", "btn_random"],
     ["btn_search", "btn_profile", "btn_help"],
-    ["btn_app", "btn_lang", "btn_invite"],
-    ["btn_bug", "btn_idea"],
+    ["btn_invite", "btn_bug", "btn_idea"],
 ]
+# limba: din Profil și din butonul „Menu” (/limba); butonul vechi din meniu încă e recunoscut
 ADMIN_ROW = ["btn_users", "btn_update", "btn_announce"]
 # toate butoanele meniului (inclusiv admin) — un raport de bug în curs se închide la apăsarea oricăruia
-MENU_KEYS = [k for row in MENU_ROWS + [ADMIN_ROW] for k in row]
+MENU_KEYS = [k for row in MENU_ROWS + [ADMIN_ROW] for k in row] + ["btn_lang"]
 
 
 def main_menu(lang: str, admin: bool = False) -> ReplyKeyboardMarkup:
@@ -29,10 +29,15 @@ def main_menu(lang: str, admin: bool = False) -> ReplyKeyboardMarkup:
     )
 
 
+def lang_label(code: str, label: str, selected: bool) -> str:
+    """„✅ Русский” în loc de „✓ 🇷🇺 Русский”: aceeași lățime, nu se taie pe telefoanele înguste."""
+    return "✅ " + label.split(" ", 1)[1] if selected else label
+
+
 def lang_keyboard(current: str | None = None) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     for code, label in LANGS.items():
-        kb.button(text=f"✓ {label}" if code == current else label, callback_data=f"lang:{code}")
+        kb.button(text=lang_label(code, label, code == current), callback_data=f"lang:{code}")
     kb.adjust(3)
     return kb.as_markup()
 

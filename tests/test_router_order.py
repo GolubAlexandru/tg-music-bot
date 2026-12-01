@@ -52,13 +52,37 @@ def test_bot_module_imports_without_opening_db(monkeypatch):
 
 def test_bottom_menu_has_every_command():
     from i18n import COMMAND_KEYS, LANGS, t
-    from keyboards import ADMIN_ROW, main_menu
+    from keyboards import ADMIN_ROW, MENU_ROWS, main_menu
     for lang in LANGS:
-        user = [b.text for row in main_menu(lang).keyboard for b in row]
-        admin = [b.text for row in main_menu(lang, admin=True).keyboard for b in row]
-        assert len(user) == len(set(user)) == 10
-        assert admin[:10] == user and admin[10:] == [t(lang, k) for k in ADMIN_ROW]
-    # fiecare comandă din meniul Telegram are un buton (/start și /meniu = Ajutor)
-    covered = {"cmd_start", "cmd_menu", "cmd_app", "cmd_history", "cmd_search", "cmd_random", "cmd_profile",
-               "cmd_language", "cmd_invite", "cmd_bug", "cmd_idea"}
-    assert set(COMMAND_KEYS) == covered
+        user = [[b.text for b in row] for row in main_menu(lang).keyboard]
+        admin = [[b.text for b in row] for row in main_menu(lang, admin=True).keyboard]
+        assert [len(r) for r in user] == [3, 3, 3]                      # 3×3, aceeași lățime pe rânduri
+        assert admin[:3] == user and admin[3] == [t(lang, k) for k in ADMIN_ROW]
+        for label in sum(admin, []):                                    # texte scurte (feedback: „ultimele sunt mari”)
+            assert len(label) <= 11, (lang, label)
+    # fiecare comandă e în meniul de jos, cu excepția limbii (Profil + butonul „Menu”) și /start, /meniu (= Ajutor)
+    in_menu = {k for row in MENU_ROWS for k in row}
+    assert {"btn_app", "btn_history", "btn_search", "btn_random", "btn_profile", "btn_invite", "btn_bug",
+            "btn_idea", "btn_help"} == in_menu
+    assert COMMAND_KEYS[0] == "cmd_app"                                 # în „Menu”, playerul e primul
+
+
+def test_language_buttons_do_not_get_cut():
+    from i18n import LANGS
+    from keyboards import lang_keyboard
+    labels = [b.text for row in lang_keyboard("ru").inline_keyboard for b in row]
+    assert labels == ["🇷🇴 Română", "🇬🇧 English", "✅ Русский"]
+
+
+def test_menu_button_is_the_native_commands_menu():
+    import asyncio
+    from aiogram.types import MenuButtonCommands
+    from handlers.profile import set_menu_button
+    got = []
+
+    class Bot:
+        async def set_chat_menu_button(self, chat_id=None, menu_button=None):
+            got.append((chat_id, menu_button))
+
+    asyncio.run(set_menu_button(Bot(), 5, "ru"))
+    assert got == [(5, MenuButtonCommands())]

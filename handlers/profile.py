@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import CallbackQuery, LinkPreviewOptions, MenuButtonWebApp, Message, User, WebAppInfo
+from aiogram.types import CallbackQuery, LinkPreviewOptions, MenuButtonCommands, Message, User, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import access_control
@@ -17,7 +17,7 @@ from services import bg_queue
 import runtime
 from formatting import format_date
 from i18n import LANGS, all_variants, t
-from keyboards import app_keyboard, feedback_keyboard, lang_keyboard, main_menu
+from keyboards import app_keyboard, feedback_keyboard, lang_keyboard, lang_label, main_menu
 from runtime import db
 
 log = logging.getLogger("music_bot.profile")
@@ -26,14 +26,10 @@ router = Router(name="profile")
 
 
 async def set_menu_button(bot: Bot, chat_id: int, lang: str) -> None:
-    url = runtime.get_webapp_url()
-    if not url:
-        return
+    """Butonul de lângă câmpul de scris = „Menu” nativ Telegram: la apăsare se desface lista tuturor comenzilor
+    (playerul e primul, /app). Înlocuiește butonul vechi „🎵 Muzică” setat per chat."""
     with contextlib.suppress(TelegramAPIError):
-        await bot.set_chat_menu_button(
-            chat_id=chat_id,
-            menu_button=MenuButtonWebApp(text=t(lang, "menu_btn"), web_app=WebAppInfo(url=url)),
-        )
+        await bot.set_chat_menu_button(chat_id=chat_id, menu_button=MenuButtonCommands())
 
 
 async def send_help(bot: Bot, chat_id: int, lang: str) -> None:
@@ -72,7 +68,7 @@ async def send_profile(message: Message, user: User, lang: str) -> None:
 
     kb = InlineKeyboardBuilder()
     for code, label in LANGS.items():
-        kb.button(text=f"✓ {label}" if code == lang else label, callback_data=f"lang:{code}")
+        kb.button(text=lang_label(code, label, code == lang), callback_data=f"lang:{code}")
     sizes = [3]
     url = runtime.get_webapp_url()
     if url:

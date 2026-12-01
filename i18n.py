@@ -21,12 +21,12 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_search": {"ro": "🔎 Caută", "en": "🔎 Search", "ru": "🔎 Поиск"},
     "btn_profile": {"ro": "👤 Profil", "en": "👤 Profile", "ru": "👤 Профиль"},
     "btn_help": {"ro": "ℹ️ Ajutor", "en": "ℹ️ Help", "ru": "ℹ️ Помощь"},
-    "btn_app": {"ro": "🎵 Aplicația", "en": "🎵 App", "ru": "🎵 Приложение"},
+    "btn_app": {"ro": "🎵 Player", "en": "🎵 Player", "ru": "🎵 Плеер"},
     "btn_lang": {"ro": "🌐 Limba", "en": "🌐 Language", "ru": "🌐 Язык"},
-    "btn_invite": {"ro": "👥 Invită", "en": "👥 Invite", "ru": "👥 Пригласить"},
-    "btn_users": {"ro": "🛠 Utilizatori", "en": "🛠 Users", "ru": "🛠 Пользователи"},
+    "btn_invite": {"ro": "👥 Invită", "en": "👥 Invite", "ru": "👥 Позвать"},
+    "btn_users": {"ro": "🛠 Useri", "en": "🛠 Users", "ru": "🛠 Юзеры"},
     "btn_update": {"ro": "⬆️ Update", "en": "⬆️ Update", "ru": "⬆️ Обновить"},
-    "btn_announce": {"ro": "📣 Anunț", "en": "📣 Announce", "ru": "📣 Объявление"},
+    "btn_announce": {"ro": "📣 Anunț", "en": "📣 Notice", "ru": "📣 Анонс"},
     "menu_updated": {"ro": "⌨️ Meniul de jos are acum toate comenzile.", "en": "⌨️ The bottom menu now has every command.",
                      "ru": "⌨️ В нижнем меню теперь все команды."},
     "update_ask": {"ro": "⬆️ Actualizez yt-dlp și repornesc botul (~1 minut)?",
@@ -37,8 +37,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Send a link or type a song name…",
         "ru": "Пришли ссылку или напиши название песни…",
     },
-    "menu_btn": {"ro": "🎵 Muzică", "en": "🎵 Music", "ru": "🎵 Музыка"},
-    "app_btn": {"ro": "🎵 Deschide aplicația", "en": "🎵 Open the app", "ru": "🎵 Открыть приложение"},
+    "app_btn": {"ro": "🎵 Deschide playerul", "en": "🎵 Open the player", "ru": "🎵 Открыть плеер"},
     "app_prompt": {
         "ro": "📱 Sau folosește aplicația, cu toate melodiile și player:",
         "en": "📱 Or use the app, with all your songs and a player:",
@@ -679,22 +678,22 @@ TEXTS: dict[str, dict[str, str]] = {
     "remove_none": {"ro": "{id} nu avea acces aprobat.", "en": "{id} had no approved access.",
                     "ru": "У {id} не было одобренного доступа."},
     # ------------------------------------------------------------ descrieri comenzi
-    "cmd_start": {"ro": "Instrucțiuni", "en": "Instructions", "ru": "Инструкция"},
-    "cmd_menu": {"ro": "Arată meniul", "en": "Show the menu", "ru": "Показать меню"},
-    "cmd_app": {"ro": "Deschide aplicația", "en": "Open the app", "ru": "Открыть приложение"},
-    "cmd_history": {"ro": "Ultimele 20 de melodii", "en": "Last 20 songs", "ru": "Последние 20 песен"},
-    "cmd_search": {"ro": "Caută în melodiile salvate", "en": "Search saved songs", "ru": "Поиск по сохранённым"},
-    "cmd_random": {"ro": "O melodie aleatorie", "en": "A random song", "ru": "Случайная песня"},
-    "cmd_profile": {"ro": "Profilul tău", "en": "Your profile", "ru": "Твой профиль"},
-    "cmd_language": {"ro": "Schimbă limba", "en": "Change language", "ru": "Сменить язык"},
-    "cmd_invite": {"ro": "Invită un prieten", "en": "Invite a friend", "ru": "Пригласить друга"},
+    "cmd_start": {"ro": "🏠 Pornire", "en": "🏠 Start", "ru": "🏠 Старт"},
+    "cmd_menu": {"ro": "ℹ️ Ajutor", "en": "ℹ️ Help", "ru": "ℹ️ Помощь"},
+    "cmd_app": {"ro": "🎵 Deschide playerul", "en": "🎵 Open the player", "ru": "🎵 Открыть плеер"},
+    "cmd_history": {"ro": "🕘 Ultimele melodii", "en": "🕘 Recent songs", "ru": "🕘 Последние песни"},
+    "cmd_search": {"ro": "🔎 Caută", "en": "🔎 Search", "ru": "🔎 Поиск"},
+    "cmd_random": {"ro": "🎲 Melodie aleatorie", "en": "🎲 Random song", "ru": "🎲 Случайная песня"},
+    "cmd_profile": {"ro": "👤 Profil", "en": "👤 Profile", "ru": "👤 Профиль"},
+    "cmd_language": {"ro": "🌐 Limba", "en": "🌐 Language", "ru": "🌐 Язык"},
+    "cmd_invite": {"ro": "👥 Invită un prieten", "en": "👥 Invite a friend", "ru": "👥 Пригласить друга"},
     "cmd_users": {"ro": "Utilizatori și cereri (admin)", "en": "Users and requests (admin)",
                   "ru": "Пользователи и запросы (админ)"},
     "cmd_update": {"ro": "Actualizează yt-dlp și repornește (admin)", "en": "Update yt-dlp and restart (admin)",
                    "ru": "Обновить yt-dlp и перезапустить (админ)"},
     # ------------------------------------------------------------ bug-uri și propuneri
-    "btn_bug": {"ro": "🐞 Raportează un bug", "en": "🐞 Report a bug", "ru": "🐞 Сообщить об ошибке"},
-    "btn_idea": {"ro": "💡 Propune ceva", "en": "💡 Suggest something", "ru": "💡 Предложить идею"},
+    "btn_bug": {"ro": "🐞 Bug", "en": "🐞 Bug", "ru": "🐞 Ошибка"},
+    "btn_idea": {"ro": "💡 Idee", "en": "💡 Idea", "ru": "💡 Идея"},
     "fb_btn_done": {"ro": "✅ Gata", "en": "✅ Done", "ru": "✅ Готово"},
     "fb_btn_cancel": {"ro": "✖ Anulează", "en": "✖ Cancel", "ru": "✖ Отмена"},
     "fb_prompt": {
@@ -741,14 +740,14 @@ TEXTS: dict[str, dict[str, str]] = {
     "fb_admin_head_idea": {"ro": "💡 <b>Propunere</b> de la {name} · ID <code>{id}</code> · mesajul {n}",
                            "en": "💡 <b>Suggestion</b> from {name} · ID <code>{id}</code> · message {n}",
                            "ru": "💡 <b>Идея</b> от {name} · ID <code>{id}</code> · сообщение {n}"},
-    "cmd_bug": {"ro": "Raportează un bug", "en": "Report a bug", "ru": "Сообщить об ошибке"},
-    "cmd_idea": {"ro": "Propune ceva", "en": "Suggest something", "ru": "Предложить идею"},
+    "cmd_bug": {"ro": "🐞 Raportează un bug", "en": "🐞 Report a bug", "ru": "🐞 Сообщить об ошибке"},
+    "cmd_idea": {"ro": "💡 Propune ceva", "en": "💡 Suggest something", "ru": "💡 Предложить идею"},
     # ------------------------------------------------------------ anunțul către toți (/anunt)
     "cmd_announce": {"ro": "Anunț către toți utilizatorii (admin)", "en": "Announcement to all users (admin)",
                      "ru": "Объявление всем пользователям (админ)"},
     "announce_text": {
         "ro": ("🎉 <b>Rezonance e gata de folosit!</b>\n\n"
-               "🎵 <b>Cum asculți:</b> apasă butonul <b>Muzică</b> de jos (lângă câmpul de scris). Playerul se deschide "
+               "🎵 <b>Cum asculți:</b> apasă <b>🎵 Player</b> în meniul de jos (sau <b>Menu</b> → Deschide playerul). Playerul se deschide "
                "în browser (Chrome pe Android, Safari pe iPhone) — acolo muzica merge și în fundal, cu ecranul blocat, "
                "și trece singură la piesa următoare.\n\n"
                "➕ <b>Adaugi muzică:</b> trimite-mi un link (YouTube, Spotify, SoundCloud…) sau un playlist întreg; "
@@ -757,12 +756,12 @@ TEXTS: dict[str, dict[str, str]] = {
                "• <b>iPhone:</b> în Safari → butonul Partajează (□↑) → „Adaugă pe ecranul principal” → „Adaugă”\n"
                "• <b>Android:</b> în player → Profil → <b>📲 Pune pe ecranul principal</b> → „Instalează”\n"
                "Linkul rămâne același, deci iconița merge mereu.\n\n"
-               "🐞 <b>Ai găsit o problemă?</b> Apasă <b>Raportează un bug</b> și scrie ce ai făcut și ce s-a întâmplat — "
+               "🐞 <b>Ai găsit o problemă?</b> Apasă <b>🐞 Bug</b> și scrie ce ai făcut și ce s-a întâmplat — "
                "poți trimite poze sau video (o înregistrare a ecranului e ideală).\n"
-               "💡 <b>Ai o idee?</b> Apasă <b>Propune ceva</b>.\n\n"
-               "Le găsești oricând și în <b>Ajutor</b> sau cu /bug și /idee."),
+               "💡 <b>Ai o idee?</b> Apasă <b>💡 Idee</b>.\n\n"
+               "Toate comenzile sunt în meniul de jos și în <b>Menu</b> (lângă câmpul de scris), plus /bug și /idee."),
         "en": ("🎉 <b>Rezonance is ready to use!</b>\n\n"
-               "🎵 <b>How to listen:</b> tap the <b>Music</b> button at the bottom (next to the text field). The player "
+               "🎵 <b>How to listen:</b> tap <b>🎵 Player</b> in the bottom menu (or <b>Menu</b> → Open the player). The player "
                "opens in your browser (Chrome on Android, Safari on iPhone) — there music keeps playing in the background, "
                "with the screen locked, and moves to the next song by itself.\n\n"
                "➕ <b>Add music:</b> send me a link (YouTube, Spotify, SoundCloud…) or a whole playlist; type a name to "
@@ -771,12 +770,12 @@ TEXTS: dict[str, dict[str, str]] = {
                "• <b>iPhone:</b> in Safari → Share button (□↑) → “Add to Home Screen” → “Add”\n"
                "• <b>Android:</b> in the player → Profile → <b>📲 Add to home screen</b> → “Install”\n"
                "The link never changes, so the icon always works.\n\n"
-               "🐞 <b>Found a problem?</b> Tap <b>Report a bug</b> and write what you did and what happened — "
+               "🐞 <b>Found a problem?</b> Tap <b>🐞 Bug</b> and write what you did and what happened — "
                "you can send photos or videos (a screen recording is ideal).\n"
-               "💡 <b>Have an idea?</b> Tap <b>Suggest something</b>.\n\n"
-               "You'll also find them in <b>Help</b> or with /bug and /idea."),
+               "💡 <b>Have an idea?</b> Tap <b>💡 Idea</b>.\n\n"
+               "Every command is in the bottom menu and in <b>Menu</b> (next to the text field), plus /bug and /idea."),
         "ru": ("🎉 <b>Rezonance готов к работе!</b>\n\n"
-               "🎵 <b>Как слушать:</b> нажми кнопку <b>Музыка</b> внизу (рядом с полем ввода). Плеер откроется в браузере "
+               "🎵 <b>Как слушать:</b> нажми <b>🎵 Плеер</b> в нижнем меню (или <b>Меню</b> → Открыть плеер). Плеер откроется в браузере "
                "(Chrome на Android, Safari на iPhone) — там музыка играет и в фоне, и с заблокированным экраном, "
                "и сама переходит к следующей песне.\n\n"
                "➕ <b>Добавить музыку:</b> пришли ссылку (YouTube, Spotify, SoundCloud…) или целый плейлист; напиши "
@@ -785,10 +784,10 @@ TEXTS: dict[str, dict[str, str]] = {
                "• <b>iPhone:</b> в Safari → «Поделиться» (□↑) → «На экран „Домой“» → «Добавить»\n"
                "• <b>Android:</b> в плеере → Профиль → <b>📲 На экран «Домой»</b> → «Установить»\n"
                "Ссылка не меняется, иконка работает всегда.\n\n"
-               "🐞 <b>Нашёл ошибку?</b> Нажми <b>Сообщить об ошибке</b> и напиши, что делал(а) и что случилось — "
+               "🐞 <b>Нашёл ошибку?</b> Нажми <b>🐞 Ошибка</b> и напиши, что делал(а) и что случилось — "
                "можно прислать фото или видео (лучше всего запись экрана).\n"
-               "💡 <b>Есть идея?</b> Нажми <b>Предложить идею</b>.\n\n"
-               "Они всегда есть в <b>Помощи</b> или по командам /bug и /idea."),
+               "💡 <b>Есть идея?</b> Нажми <b>💡 Идея</b>.\n\n"
+               "Все команды — в нижнем меню и в <b>Меню</b> (рядом с полем ввода), а также /bug и /idea."),
     },
     "announce_confirm": {"ro": "☝️ Așa arată anunțul (fiecare îl primește în limba lui). Îl trimit la <b>{n}</b> utilizatori?",
                          "en": "☝️ This is the announcement (everyone gets it in their language). Send it to <b>{n}</b> users?",
@@ -803,12 +802,12 @@ TEXTS: dict[str, dict[str, str]] = {
 
 # Numele comenzilor afișate în meniul Telegram, pe limbi (toate funcționează în orice limbă).
 COMMAND_NAMES = {
-    "ro": ["start", "meniu", "app", "istoric", "cauta", "random", "profil", "limba", "invita", "bug", "idee"],
-    "en": ["start", "menu", "app", "history", "search", "random", "profile", "language", "invite", "bug", "idea"],
-    "ru": ["start", "menu", "app", "history", "search", "random", "profile", "language", "invite", "bug", "idea"],
+    "ro": ["app", "istoric", "cauta", "random", "profil", "limba", "invita", "bug", "idee", "meniu", "start"],
+    "en": ["app", "history", "search", "random", "profile", "language", "invite", "bug", "idea", "menu", "start"],
+    "ru": ["app", "history", "search", "random", "profile", "language", "invite", "bug", "idea", "menu", "start"],
 }
-COMMAND_KEYS = ["cmd_start", "cmd_menu", "cmd_app", "cmd_history", "cmd_search",
-                "cmd_random", "cmd_profile", "cmd_language", "cmd_invite", "cmd_bug", "cmd_idea"]
+COMMAND_KEYS = ["cmd_app", "cmd_history", "cmd_search", "cmd_random", "cmd_profile", "cmd_language",
+                "cmd_invite", "cmd_bug", "cmd_idea", "cmd_menu", "cmd_start"]
 
 
 MONTHS = {
