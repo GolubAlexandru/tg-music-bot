@@ -667,6 +667,23 @@
 
   /* ---------- PC (ecran lat ȘI destul de înalt): meniu în stânga, conținut lat ---------- */
   nav#tabs .brand { display: none; }
+  #mini .desk { display: none; }
+
+  /* ---------- mouse (doar unde există indicator fin: PC; telefoanele nu rămân cu „hover” lipit) ---------- */
+  @media (hover: hover) and (pointer: fine) {
+    ul.rows li:hover, .sheet .item:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+    .round:hover, .icon-btn:hover, nav#tabs button:not(.on):hover, .filters button:not(.on):hover {
+      background: color-mix(in srgb, var(--text) 8%, transparent); }
+    .icon-btn { border-radius: 50%; }
+    .card:hover { transform: translateY(-2px); }
+    #mini .d-play:hover, .np-play:hover { transform: scale(1.05); }
+    html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 18%, transparent); border-radius: 8px;
+      border: 2px solid var(--bg); }
+  }
+  @keyframes sheetPop { from { opacity: 0; transform: translate(-50%, -50%) scale(.96); } }
   @media (min-width: 1024px) and (min-height: 600px) {
     :root { --side: 232px; --deskbar: 84px; --wide: 1180px; }
     body { padding-left: var(--side); padding-bottom: 40px; }
@@ -696,6 +713,39 @@
     .grid-cards { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 22px 18px; }
     .quick { grid-template-columns: repeat(2, minmax(0, 320px)); }
     .segment, .seg { max-width: 460px; }
+
+    /* bara playerului: pe toată lățimea, sub conținut (stânga: piesa · centru: comenzi · dreapta: volum) */
+    #mini { left: var(--side); right: 0; bottom: 0; height: calc(var(--deskbar) + var(--safe-b)); padding: 0 20px var(--safe-b);
+      border-radius: 0; box-shadow: none; border-top: 1px solid var(--sep); display: grid; align-items: center; gap: 18px;
+      grid-template-columns: minmax(200px, 1fr) minmax(340px, 1.6fr) minmax(220px, 1fr); }
+    #mini .row { padding: 0; min-width: 0; }
+    #mini .row .icon-btn, #mini .bar { display: none; }
+    #mini .cover { width: 52px; height: 52px; }
+    #mini .desk { display: flex; align-items: center; min-width: 0; }
+    #mini .desk-mid { flex-direction: column; gap: 2px; }
+    #mini .desk-ctrls { display: flex; align-items: center; gap: 14px; }
+    #mini .d-play { width: 40px; height: 40px; border-radius: 50%; background: var(--text); color: var(--bg); display: grid; place-items: center; }
+    #mini .d-play svg.ic { width: 20px; height: 20px; }
+    #mini .desk-seek { display: flex; align-items: center; gap: 10px; width: 100%; font-size: 12px; color: var(--hint);
+      font-variant-numeric: tabular-nums; }
+    #mini .desk-seek input { flex: 1; min-width: 0; }
+    #mini .desk-right { justify-content: flex-end; gap: 4px; }
+    #mini .desk-right input { width: 120px; }
+    #mini #dLike.liked { color: var(--accent); }
+
+    /* player mare: copertă în stânga, comenzi în dreapta */
+    #np .np-top { max-width: 1040px; }
+    #np .np-body { max-width: 1040px; display: grid; grid-template-columns: minmax(260px, 440px) minmax(340px, 500px);
+      column-gap: 64px; justify-content: center; align-content: center; }
+    #np .np-body > * { grid-column: 2; }
+    #np .np-body > .np-cover { grid-column: 1; grid-row: 1 / span 6; align-self: center; margin: 0;
+      width: min(36vw, calc(var(--vh) * .6), 440px); }
+
+    /* foile (coada, sunet, meniul piesei…) = dialog în centru, nu sertar de jos */
+    .sheet { left: 50%; right: auto; top: 50%; bottom: auto; width: min(560px, calc(100vw - 48px)); max-width: none;
+      margin: 0; max-height: 80vh; border-radius: 22px; padding-bottom: 14px; transform: translate(-50%, -50%);
+      animation: sheetPop .2s var(--ease); box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+    .sheet .grab { display: none; }
     .st-tiles { grid-template-columns: repeat(4, 1fr); }
     .themes { grid-template-columns: repeat(6, 1fr); }
   }
@@ -1052,6 +1102,24 @@
     <div class="meta"><b id="miniTitle"></b><span id="miniArtist"></span></div>
     <button class="icon-btn" id="miniPlay" data-ic="play"></button>
     <button class="icon-btn" id="miniNext" data-ic="skipForward"></button>
+  </div>
+  <div class="desk desk-mid">
+    <div class="desk-ctrls">
+      <button class="icon-btn" id="dPrev" data-ic="skipBack"></button>
+      <button class="d-play" id="dPlay" data-ic="play"></button>
+      <button class="icon-btn" id="dNext" data-ic="skipForward"></button>
+    </div>
+    <div class="desk-seek">
+      <span id="dCur">0:00</span>
+      <input type="range" class="slider" id="dSeek" min="0" max="1000" value="0">
+      <span id="dDur">0:00</span>
+    </div>
+  </div>
+  <div class="desk desk-right">
+    <button class="icon-btn" id="dLike" data-ic="heart"></button>
+    <button class="icon-btn" id="dMute" data-ic="volume1"></button>
+    <input type="range" class="slider" id="dVol" min="0" max="100" value="100">
+    <button class="icon-btn" id="dFull" data-ic="maximize"></button>
   </div>
   <div class="bar"><i id="miniBar"></i></div>
 </div>
@@ -2472,6 +2540,8 @@ function paintLike() {
   const on = !!(current && current.liked);
   setIcon($("npLike"), on ? "heartFill" : "heart");
   $("npLike").classList.toggle("liked", on);
+  setIcon($("dLike"), on ? "heartFill" : "heart");
+  $("dLike").classList.toggle("liked", on);
 }
 $("npLike").onclick = () => current && !current.pending && toggleLike(current);
 
@@ -2628,6 +2698,9 @@ function paintVolume() {
   $("npVol").value = vol;
   fillSlider($("npVol"));
   setIcon($("npMute"), vol === 0 ? "volumeX" : vol < 50 ? "volume1" : "volume2");
+  $("dVol").value = vol;
+  fillSlider($("dVol"));
+  setIcon($("dMute"), vol === 0 ? "volumeX" : vol < 50 ? "volume1" : "volume2");
   $("npSound").classList.toggle("on", !!(sound.bass || sound.mid || sound.treble || sound.rate !== 1 || sound.xfade));
 }
 $("npVol").addEventListener("input", () => {
@@ -2736,6 +2809,7 @@ function markPlaying() {
   const pausedUI = remote ? !remote.playing : audio.paused;
   const icn = pausedUI ? "play" : "pause";
   setIcon($("miniPlay"), icn);
+  setIcon($("dPlay"), icn);
   setIcon($("npPlay"), icn);
   setIcon($("lyrPlay"), icn);
   $("np").classList.toggle("paused", pausedUI);
@@ -3069,6 +3143,7 @@ onAudio("timeupdate", () => {
   const p = d ? (c / d) * 100 : 0;
   $("miniBar").style.width = p + "%";
   if (!seeking && d) { $("npSeek").value = p * 10; fillSlider($("npSeek")); }
+  paintDeskBar(c, d);
   updatePosition();
   saveState();
   if (!isFinite(d) || audio.paused) return;
@@ -3336,6 +3411,7 @@ function paintRemoteTime() {
   $("npCur").textContent = fmt(c);
   $("npDur").textContent = fmt(d);
   if (d) { $("miniBar").style.width = (c / d) * 100 + "%"; if (!seeking) { $("npSeek").value = (c / d) * 1000; fillSlider($("npSeek")); } }
+  paintDeskBar(c, d);
 }
 setInterval(paintRemoteTime, 1000);
 const seenCmds = new Set();
@@ -3436,6 +3512,7 @@ function syncPlayback(reason) {
   $("npCur").textContent = fmt(c);
   $("npDur").textContent = fmt(d);
   if (d) { $("miniBar").style.width = (c / d) * 100 + "%"; $("npSeek").value = (c / d) * 1000; fillSlider($("npSeek")); }
+  paintDeskBar(c, d);
   updatePosition(true);
 }
 window.addEventListener("focus", () => syncPlayback("focus"));
@@ -3493,6 +3570,32 @@ async function restoreState() {
 $("miniPlay").onclick = (e) => { e.stopPropagation(); togglePlay(); };
 $("miniNext").onclick = (e) => { e.stopPropagation(); haptic(); step(1); };
 $("miniOpen").onclick = () => openNp();
+
+// ---------------- PC: bara playerului — aceleași acțiuni ca butoanele playerului mare
+let deskSeeking = false;
+function paintDeskBar(c, d) {
+  $("dCur").textContent = fmt(c || 0);
+  $("dDur").textContent = fmt(d || 0);
+  if (!deskSeeking) { $("dSeek").value = d ? (c / d) * 1000 : 0; fillSlider($("dSeek")); }
+}
+function deskAction(name, fn) { return () => { log("[UI] desktop bar action:", name); fn(); }; }
+$("dPlay").onclick = deskAction("play", togglePlay);
+$("dPrev").onclick = deskAction("prev", () => $("npPrev").click());
+$("dNext").onclick = deskAction("next", () => $("npNext").click());
+$("dLike").onclick = deskAction("like", () => $("npLike").click());
+$("dMute").onclick = deskAction("mute", () => $("npMute").click());
+$("dFull").onclick = deskAction("full", openNp);
+$("dVol").addEventListener("input", () => {
+  $("npVol").value = $("dVol").value;
+  $("npVol").dispatchEvent(new Event("input"));       // același drum ca volumul din player (applySound)
+});
+$("dSeek").addEventListener("input", () => { deskSeeking = true; fillSlider($("dSeek")); });
+$("dSeek").addEventListener("change", () => {
+  log("[UI] desktop bar action:", "seek");
+  $("npSeek").value = $("dSeek").value;
+  deskSeeking = false;
+  $("npSeek").dispatchEvent(new Event("change"));     // local sau comandă către fereastra care cântă
+});
 $("npPlay").onclick = togglePlay;
 $("npPrev").onclick = () => { haptic(); remote ? sendRemote("prev") : audio.currentTime > 3 ? (audio.currentTime = 0) : step(-1); };
 $("npNext").onclick = () => { haptic(); step(1); };
@@ -4434,6 +4537,47 @@ async function sendInvite() {
 $("invitesBtn").onclick = openInvites;
 $("invitesClose").onclick = () => popBack();
 $("invSend").onclick = sendInvite;
+
+// ================================================================ tastatura (PC)
+// Spațiu ⏯ · ←/→ ∓5 s · Shift+←/→ piesa anterioară/următoare · / caută · Esc închide.
+// Nu reacționează când scrii (câmpuri, glisoare) sau pe ecranele de alegere a limbii / „Deschide în browser”.
+let spaceEaten = false;
+function typingTarget(t) {
+  return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+}
+function seekBy(delta) {
+  if (remote) { if (remote.dur) sendRemote("seek", Math.max(0, Math.min(remote.dur, remotePos() + delta))); return; }
+  seekTo(audio.currentTime + delta);
+}
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || typingTarget(e.target)) return;
+  if (!$("langPick").hidden || !$("goBrowser").hidden) return;
+  const k = e.key;
+  if (k === "Escape") {
+    if (!backStack.length) return;
+    e.preventDefault(); popBack();
+  } else if (k === "/") {
+    e.preventDefault();
+    if ($("vSongs").hidden || backStack.length) showTab("songs");
+    $("search").focus();
+  } else if (!current) {
+    return;
+  } else if (k === " " || e.code === "Space") {
+    // [FIX] după un clic, butonul rămâne selectat și Spațiu l-ar „apăsa” din nou (⏭ + pauză) → îl oprim
+    e.preventDefault(); spaceEaten = true; togglePlay();
+  } else if (k === "ArrowRight" || k === "ArrowLeft") {
+    e.preventDefault();
+    const dir = k === "ArrowRight" ? 1 : -1;
+    if (e.shiftKey) (dir > 0 ? $("npNext") : $("npPrev")).click();
+    else seekBy(dir * 5);
+  } else {
+    return;
+  }
+  log("[UI] key:", (e.shiftKey ? "Shift+" : "") + k);
+});
+document.addEventListener("keyup", (e) => {
+  if (spaceEaten && (e.key === " " || e.code === "Space")) { e.preventDefault(); spaceEaten = false; }
+});
 
 // ================================================================ aspect PC / telefon
 const DESKTOP_MQ = matchMedia("(min-width: 1024px) and (min-height: 600px)");
