@@ -43,9 +43,9 @@ def test_every_allowed_user_gets_the_new_menu_once_and_silently(rdb):
     bot = FakeBot()
     assert asyncio.run(menu_sync.sync_all(bot)) == 2
     assert sorted(c for c, *_ in bot.sent) == [ADMIN, MEMBER]          # nu și celor fără acces
-    from aiogram.types import ReplyKeyboardRemove
+    from aiogram.types import ReplyKeyboardMarkup
     for chat, text, markup, silent in bot.sent:
-        assert silent is True and isinstance(markup, ReplyKeyboardRemove)   # tastatura veche dispare
+        assert silent is True and isinstance(markup, ReplyKeyboardMarkup)   # butoanele de jos revin
     bot.sent.clear()
     assert asyncio.run(menu_sync.sync_all(bot)) == 0                   # a doua pornire: nimic
     assert bot.sent == []

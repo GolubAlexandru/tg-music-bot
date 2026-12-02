@@ -1,6 +1,6 @@
 """Tastaturile botului (meniul de jos, limbi, butonul aplicației, lista de piese)."""
 
-from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardRemove, WebAppInfo
+from aiogram.types import InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import runtime
@@ -8,18 +8,18 @@ from formatting import song_label
 from i18n import LANGS, t
 
 
-# Butoanele de jos au fost scoase (feedback: „implicit să fie ascunse”): totul e în butonul „Menu” de lângă
-# câmpul de scris (lista comenzilor, se deschide în sus). Textele vechi rămân recunoscute (tastaturi rămase).
-MENU_VERSION = "menu-only-v1"
+# Butoanele de jos stau în locul tastaturii (feedback: „cum era”); „Menu” de lângă câmpul de scris rămâne lista
+# comenzilor. Schimbi MENU_VERSION → services/menu_sync.py trimite tastatura nouă tuturor, o dată, fără sunet.
+MENU_VERSION = "buttons-v2"
 MENU_ROWS = [
-    ["btn_app", "btn_history", "btn_random"],
+    ["btn_history", "btn_random"],
     ["btn_search", "btn_profile", "btn_help"],
-    ["btn_invite", "btn_bug", "btn_idea"],
+    ["btn_app", "btn_lang", "btn_invite"],
+    ["btn_bug", "btn_idea"],
 ]
-# limba: din Profil și din butonul „Menu” (/limba); butonul vechi din meniu încă e recunoscut
 ADMIN_ROW = ["btn_users", "btn_update", "btn_announce"]
 # toate butoanele meniului (inclusiv admin) — un raport de bug în curs se închide la apăsarea oricăruia
-MENU_KEYS = [k for row in MENU_ROWS + [ADMIN_ROW] for k in row] + ["btn_lang"]
+MENU_KEYS = [k for row in MENU_ROWS + [ADMIN_ROW] for k in row]
 
 
 def menu_signature() -> str:
@@ -28,9 +28,15 @@ def menu_signature() -> str:
     return hashlib.sha1(MENU_VERSION.encode()).hexdigest()[:12]
 
 
-def main_menu(lang: str, admin: bool = False) -> ReplyKeyboardRemove:
-    """Fără butoane jos: mesajul scoate tastatura veche; comenzile sunt în „Menu” (inclusiv cele de admin)."""
-    return ReplyKeyboardRemove()
+def main_menu(lang: str, admin: bool = False) -> ReplyKeyboardMarkup:
+    """Butoanele de jos, în locul tastaturii cu litere (iconița ⌨️ comută între ele)."""
+    rows = MENU_ROWS + ([ADMIN_ROW] if admin else [])
+    return ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text=t(lang, key)) for key in row] for row in rows],
+        resize_keyboard=True,
+        is_persistent=True,
+        input_field_placeholder=t(lang, "placeholder"),
+    )
 
 
 def lang_label(code: str, label: str, selected: bool) -> str:

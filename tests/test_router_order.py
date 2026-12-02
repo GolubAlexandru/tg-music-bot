@@ -50,18 +50,21 @@ def test_bot_module_imports_without_opening_db(monkeypatch):
     assert runtime._db is None
 
 
-def test_no_bottom_buttons_everything_in_menu():
-    """Feedback: butoanele de jos ascunse — totul e în butonul „Menu” (lista comenzilor, se deschide în sus)."""
-    from aiogram.types import ReplyKeyboardRemove
-    from i18n import COMMAND_KEYS, LANGS
+def test_bottom_buttons_replace_the_keyboard():
+    """Feedback: butoanele de jos în locul tastaturii (ca înainte), în ordinea din captura de ecran."""
+    from aiogram.types import ReplyKeyboardMarkup
+    from i18n import COMMAND_KEYS, LANGS, t
     from keyboards import main_menu
+    rows = [["btn_history", "btn_random"], ["btn_search", "btn_profile", "btn_help"],
+            ["btn_app", "btn_lang", "btn_invite"], ["btn_bug", "btn_idea"]]
     for lang in LANGS:
-        assert isinstance(main_menu(lang), ReplyKeyboardRemove)
-        assert isinstance(main_menu(lang, admin=True), ReplyKeyboardRemove)
-    # „Menu” are tot ce aveau butoanele: player, istoric, căutare, random, profil, limbă, invită, bug, idee, ajutor
+        kb = main_menu(lang)
+        assert isinstance(kb, ReplyKeyboardMarkup) and kb.is_persistent and kb.resize_keyboard
+        assert [[b.text for b in r] for r in kb.keyboard] == [[t(lang, k) for k in r] for r in rows]
+        admin = main_menu(lang, admin=True)
+        assert [b.text for b in admin.keyboard[-1]] == [t(lang, k) for k in ("btn_users", "btn_update", "btn_announce")]
+    # „Menu” (lista comenzilor) rămâne și el
     assert COMMAND_KEYS[0] == "cmd_app"
-    assert {"cmd_app", "cmd_history", "cmd_search", "cmd_random", "cmd_profile", "cmd_language", "cmd_invite",
-            "cmd_bug", "cmd_idea", "cmd_menu"} <= set(COMMAND_KEYS)
 
 
 def test_help_points_to_the_menu_button():
