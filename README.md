@@ -186,7 +186,7 @@ temă, iar muzica **cântă și cu ecranul blocat sau în alte aplicații**, tre
   se anulează. Un link nou se poate cere doar din Telegram.
 - **În browser** sunetul nu trece prin egalizator și nu există trecere lină între piese (iOS ar opri sunetul
   în fundal); restul merge la fel. Butonul „Ascultă în fundal” (prin chat) nu apare acolo.
-- **Adresa:** pe laptopul-server botul are adresă fixă (Tailscale Funnel, vezi mai jos), deci linkul și
+- **Adresa:** pe laptopul-server botul are adresă fixă (`https://bot.silvrx.site`, Caddy, vezi mai jos), deci linkul și
   iconița de pe ecranul principal merg mereu, și după actualizări sau reporniri. *Doar fără `WEBAPP_URL`*
   (tunelul gratuit Cloudflare) adresa se schimbă la fiecare pornire și linkul trebuie redeschis din Telegram.
 
@@ -219,20 +219,24 @@ Dacă ai un domeniu fix (`WEBAPP_URL`) și l-ai setat în @BotFather ca *Main Mi
 aplicația direct. Cu tunelul gratuit nu merge varianta asta, pentru că linkul aplicației se
 schimbă la fiecare pornire.
 
-### Adresă fixă gratuită cu Tailscale Funnel (folosită pe laptopul-server)
+### Adresă fixă prin Caddy (folosită pe laptopul-server)
 
-Tunelul gratuit Cloudflare dă o adresă nouă la fiecare pornire (linkul din Safari și iconița de pe ecran
-se strică) și **ține în buffer evenimentele live** (SSE), deci sincronizarea dintre ferestre merge doar prin
-interogări. Pe laptop rulează Tailscale, cu Funnel pornit, așa că botul are o adresă fixă, cu HTTPS automat,
-fără port forward și fără să expună IP-ul casei:
+Pe laptop, Caddy (cu domeniul din Cloudflare DNS) face HTTPS și trimite cererile la aplicație, care servește
+HTTP simplu pe `127.0.0.1:8095`. Adresa publică: **`https://bot.silvrx.site`**.
 
 1. `compose.yml` publică portul aplicației **doar** pe `127.0.0.1` al laptopului (`WEBAPP_HOST=0.0.0.0` în container).
-2. O singură dată, pe laptop: `sudo tailscale funnel --bg --https=8443 http://127.0.0.1:8095`
-   (portul 443 rămâne liber pentru alte servicii; Funnel permite 443, 8443 și 10000).
-3. În `.env`: `WEBAPP_URL=https://server.<tailnet>.ts.net:8443/` și `docker compose up -d --force-recreate`.
+2. Caddy (administrat separat, nu din proiectul ăsta):
+   ```caddy
+   bot.silvrx.site {
+       reverse_proxy 127.0.0.1:8095
+   }
+   ```
+3. În `.env`: `WEBAPP_URL=https://bot.silvrx.site/` și `docker compose up -d --force-recreate`.
 
 Cu `WEBAPP_URL` setat, botul nu mai pornește tunelul Cloudflare; linkurile personale și iconițele rămân
-aceleași după actualizări și reporniri. Verificare: `tailscale funnel status`.
+aceleași după actualizări și reporniri. Cloudflare șterge `ETag`-ul paginii, așa că versiunea ei vine și în
+antetul `X-Page-Version` (anunțul „versiune nouă”). Înainte se folosea Tailscale Funnel
+(`server.<tailnet>.ts.net:8443`), acum oprit.
 
 ### Link fix cu domeniu propriu (tunel Cloudflare cu nume)
 

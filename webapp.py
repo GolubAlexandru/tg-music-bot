@@ -284,7 +284,8 @@ class MusicWebApp:
             body = body.replace(b"__PAGE_VERSION__", version.encode())
             self._page = (key, f'"{version}"', body)
         _, etag, body = self._page
-        headers = {"ETag": etag, "Cache-Control": "no-cache"}
+        # X-Page-Version: Cloudflare (în fața Caddy) șterge ETag-ul când comprimă → checkForUpdate citește antetul ăsta
+        headers = {"ETag": etag, "X-Page-Version": etag.strip('"'), "Cache-Control": "no-cache"}
         wanted = [t.strip().removeprefix("W/") for t in request.headers.get("If-None-Match", "").split(",")]
         if etag in wanted or "*" in wanted:
             return web.Response(status=304, headers=headers)

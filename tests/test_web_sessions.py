@@ -268,3 +268,15 @@ def test_page_carries_its_version_equal_to_etag(rdb):
     etag, html = _run(rdb, scenario)
     assert "__PAGE_VERSION__" not in html
     assert f'const PAGE_VERSION = "{etag}".startsWith' in html
+
+
+def test_page_version_survives_proxies_that_drop_etag(rdb):
+    """Cloudflare (bot.silvrx.site) șterge ETag-ul la compresie → versiunea vine și într-un antet propriu."""
+    async def scenario(http, base):
+        async with http.head(base + "/") as r:
+            return r.headers.get("ETag", "").strip('"'), r.headers.get("X-Page-Version")
+
+    etag, version = _run(rdb, scenario)
+    assert version and version == etag
+    html = _page()
+    assert 'r.headers.get("X-Page-Version")' in html

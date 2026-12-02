@@ -3335,7 +3335,8 @@ let updateAvailable = false, updateToastShown = false;
 async function serverVersion() {
   try {
     const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" });
-    return (r.headers.get("ETag") || "").replace(/^W\//, "").replace(/"/g, "") || null;
+    // [FIX] Cloudflare șterge ETag-ul → întâi antetul propriu X-Page-Version, ETag doar ca rezervă
+    return (r.headers.get("X-Page-Version") || r.headers.get("ETag") || "").replace(/^W\//, "").replace(/"/g, "") || null;
   } catch (e) { return null; }
 }
 function reloadApp(reason) {
