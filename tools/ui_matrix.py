@@ -57,7 +57,8 @@ _PLAYLISTS = {"playlists": [{"id": i, "name": f"Playlist cu nume lung numărul {
                              "owner_id": 1, "is_public": False, "description": ""} for i in range(1, 7)]}
 
 FAKE = {"api/me": _ME, "api/stats": _STATS, "api/invites": _INVITES,
-        "api/songs": {"songs": _SONGS, "total": len(_SONGS)}, "api/playlists": _PLAYLISTS,
+        "api/songs": {"songs": _SONGS, "total": len(_SONGS)}, "api/top": {"songs": _SONGS[:5]},
+        "api/playlists": _PLAYLISTS,
         "api/web_sessions": {"sessions": [], "limit": 5},
         "api/web_link": {"token": "T" * 43, "days": 30, "id": 1}}
 

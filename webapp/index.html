@@ -73,8 +73,10 @@
   .ic-sm svg.ic { width: 18px; height: 18px; }
 
   /* ---------- antet ---------- */
-  header { position: sticky; top: 0; z-index: 5; padding: 16px 16px 10px;
-    background: linear-gradient(var(--bg) 78%, color-mix(in srgb, var(--bg) 0%, transparent)); }
+  /* [FIX] fundal opac: înainte, ultimele 22 % erau transparente și lista se vedea prin „Toate / Favorite” */
+  header { position: sticky; top: 0; z-index: 5; padding: 16px 16px 10px; background: var(--bg); }
+  header::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; pointer-events: none;
+    background: linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 0%, transparent)); }
   .top { display: flex; align-items: center; gap: 8px; }
   .top h1 { flex: 1; margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.6px; min-width: 0; }
   .top h1 small { display: block; font-size: 13px; font-weight: 500; color: var(--hint); letter-spacing: 0; margin-top: 1px; }
@@ -662,6 +664,41 @@
   @media (min-width: 640px) and (min-height: 541px) {
     #np .np-top, .np-body { width: 100%; max-width: 560px; margin-left: auto; margin-right: auto; }
   }
+
+  /* ---------- PC (ecran lat ȘI destul de înalt): meniu în stânga, conținut lat ---------- */
+  nav#tabs .brand { display: none; }
+  @media (min-width: 1024px) and (min-height: 600px) {
+    :root { --side: 232px; --deskbar: 84px; --wide: 1180px; }
+    body { padding-left: var(--side); padding-bottom: 40px; }
+    body.has-player { padding-bottom: calc(var(--deskbar) + 32px); }
+    header, main, .screen-bar, .screen-body { max-width: var(--wide); }
+    .screen-body { max-width: calc(var(--wide) + 24px); }
+    header { padding-left: 28px; padding-right: 28px; }
+    main { padding-left: 24px; padding-right: 24px; }
+
+    nav#tabs { top: 0; bottom: 0; right: auto; width: var(--side); height: auto; flex-direction: column; gap: 4px;
+      padding: calc(20px + var(--safe-t)) 12px calc(20px + var(--safe-b)); border-top: 0; border-right: 1px solid var(--sep);
+      background: color-mix(in srgb, var(--card) 35%, var(--bg)); }
+    nav#tabs .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 22px; font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
+    nav#tabs .brand .logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+      background: linear-gradient(135deg, var(--accent), #b05cff); color: #fff; }
+    nav#tabs .brand .logo svg.ic { width: 19px; height: 19px; }
+    nav#tabs button { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; height: 46px;
+      padding: 0 10px; border-radius: 12px; font-size: 15px; }
+    nav#tabs button .pip { width: 32px; height: 32px; }
+    nav#tabs button.on { background: var(--accent-soft); }
+    nav#tabs button.on .pip { background: transparent; }
+    nav#tabs button.has-update .pip::after { top: 2px; right: 0; }
+
+    .lib-cols.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 28px; align-items: start; }
+    .lib-cols.two > .col-top { position: sticky; top: calc(var(--head-h, 180px) + 8px); }
+    .lib-cols.two .sec-title { min-height: 26px; }
+    .grid-cards { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 22px 18px; }
+    .quick { grid-template-columns: repeat(2, minmax(0, 320px)); }
+    .segment, .seg { max-width: 460px; }
+    .st-tiles { grid-template-columns: repeat(4, 1fr); }
+    .themes { grid-template-columns: repeat(6, 1fr); }
+  }
 </style>
 </head>
 <body>
@@ -690,17 +727,21 @@
     </div>
   </header>
   <main>
-    <div id="topBox" hidden>
-      <div class="sec-title"><span data-i="most_played"></span></div>
-      <ul class="rows" id="topList"></ul>
-      <div class="sec-title" data-i="recently_added"></div>
-    </div>
-    <div class="sec-title" id="libHead" hidden data-i="in_library"></div>
-    <ul class="rows" id="list"></ul>
-    <div class="empty" id="empty" hidden></div>
-    <div id="onlineBox" hidden>
-      <div class="sec-title"><span data-i="all_songs"></span><span class="spin" id="onlineSpin"></span></div>
-      <ul class="rows" id="onlineList"></ul>
+    <div class="lib-cols" id="libCols">
+      <div class="col-top" id="topBox" hidden>
+        <div class="sec-title"><span data-i="most_played"></span></div>
+        <ul class="rows" id="topList"></ul>
+      </div>
+      <div class="col-main">
+        <div class="sec-title" id="recentHead" hidden data-i="recently_added"></div>
+        <div class="sec-title" id="libHead" hidden data-i="in_library"></div>
+        <ul class="rows" id="list"></ul>
+        <div class="empty" id="empty" hidden></div>
+        <div id="onlineBox" hidden>
+          <div class="sec-title"><span data-i="all_songs"></span><span class="spin" id="onlineSpin"></span></div>
+          <ul class="rows" id="onlineList"></ul>
+        </div>
+      </div>
     </div>
   </main>
 </div>
@@ -1016,6 +1057,7 @@
 </div>
 
 <nav id="tabs">
+  <div class="brand"><span class="logo" data-ic="music"></span><b>Rezonance</b></div>
   <button data-tab="songs" class="on"><span class="pip" data-ic="music"></span><span data-i="tab_songs"></span></button>
   <button data-tab="playlists"><span class="pip" data-ic="library"></span><span data-i="tab_playlists"></span></button>
   <button data-tab="profile"><span class="pip" data-ic="user"></span><span data-i="tab_profile"></span></button>
@@ -1806,6 +1848,8 @@ for (const b of document.querySelectorAll("#songFilter button")) {
 function renderTop() {
   const show = songFilter === "all" && !$("search").value.trim() && topSongs.length > 0 && songs && songs.length > 0;
   $("topBox").hidden = !show;
+  $("recentHead").hidden = !show;
+  $("libCols").classList.toggle("two", show);          // pe PC: două coloane doar când e și topul
   if (!show) return;
   $("topList").replaceChildren(...topSongs.map((song) => {
     const plays = document.createElement("span");
@@ -4390,6 +4434,17 @@ async function sendInvite() {
 $("invitesBtn").onclick = openInvites;
 $("invitesClose").onclick = () => popBack();
 $("invSend").onclick = sendInvite;
+
+// ================================================================ aspect PC / telefon
+const DESKTOP_MQ = matchMedia("(min-width: 1024px) and (min-height: 600px)");
+function logLayout() { log("[UI] layout:", DESKTOP_MQ.matches ? "desktop" : "mobile", innerWidth + "x" + innerHeight); }
+if (DESKTOP_MQ.addEventListener) DESKTOP_MQ.addEventListener("change", logLayout);
+logLayout();
+// coloana „Cele mai ascultate” stă fixă sub antet → are nevoie de înălțimea lui
+if (window.ResizeObserver) {
+  const head = document.querySelector("#vSongs header");
+  new ResizeObserver(() => document.documentElement.style.setProperty("--head-h", head.offsetHeight + "px")).observe(head);
+}
 
 // ================================================================ tab-uri
 function showTab(name) {
