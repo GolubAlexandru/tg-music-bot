@@ -146,7 +146,7 @@ def test_announcement_goes_to_allowed_users_with_language(rdb):
     announce.PAUSE = 0
     ok, fail = asyncio.run(announce.send_all(monkey))
     assert (ok, fail) == (1, 1)
-    assert monkey.sent[0][0] == ADMIN and "Rezonance e gata de folosit" in monkey.sent[0][1]
+    assert monkey.sent[0][0] == ADMIN and "Rezonance s-a actualizat" in monkey.sent[0][1]
     assert "⌨️" in monkey.sent[1][1]                    # butoanele de jos, cu mesajul lor
 
 
@@ -156,7 +156,7 @@ def test_announcement_retries_after_flood_wait(rdb):
     bot = FakeBot(retry_for={MEMBER})
     announce.PAUSE = 0
     assert asyncio.run(announce.send_all(bot)) == (2, 0)
-    assert any(c == MEMBER and "Rezonance is ready to use" in txt for c, txt in bot.sent)
+    assert any(c == MEMBER and "Rezonance has been updated" in txt for c, txt in bot.sent)
 
 
 def test_announce_texts_complete_in_every_language():
@@ -166,6 +166,7 @@ def test_announce_texts_complete_in_every_language():
     for lang in LANGS:
         txt = TEXTS["announce_text"][lang]
         assert "iPhone" in txt and "Android" in txt and "/bug" in txt
+        assert "bot.silvrx.site" in txt and "⌨️" in txt and "🔄" in txt
 
 
 def test_announcement_android_steps_only_in_player():
