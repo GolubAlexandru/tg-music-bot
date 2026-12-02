@@ -195,9 +195,27 @@ temă, iar muzica **cântă și cu ecranul blocat sau în alte aplicații**, tre
 Aplicația ține cont de decupajul ecranului, Dynamic Island și bara de jos (în Telegram și în Safari), de
 telefoanele mici (iPhone SE), de ecranul culcat (coperta în stânga, comenzile în dreapta) și de tablete
 (o coloană centrată). Butoanele au minimum 44 px (pictogramele) / 40 px (cele cu text).
-`python tools/ui_matrix.py --shots` deschide fiecare ecran la 8 mărimi (320×568 … 768×1024, plus culcat) în
+`python tools/ui_matrix.py --shots` deschide fiecare ecran la 11 mărimi (320×568 … 1920×1080, plus culcat) în
 Chrome fără fereastră și raportează ce iese din ecran sau e prea mic; o parte rulează și în `pytest`
 (sărită dacă nu e instalat Chrome, de exemplu în Docker).
+
+### Pe PC (ecran de minimum 1024×600)
+
+Playerul arată ca o aplicație desktop: meniu în stânga (Melodii / Playlisturi / Profil), conținut lat
+(„Cele mai ascultate” și „Adăugate recent” una lângă alta, playlisturi într-o grilă deasă), bara playerului
+jos, pe toată lățimea (piesa · ⏮ ⏯ ⏭ cu derulare · like, volum, playerul mare), playerul mare în două coloane
+și meniurile (coada, sunet…) ca ferestre în centru. Sub 1024 px rămâne aspectul de telefon / tabletă.
+Se aplică și în Telegram Desktop pe tot ecranul.
+
+| Tastă | Ce face |
+|---|---|
+| Spațiu | pauză / play |
+| ← / → | derulează ∓5 secunde |
+| Shift + ← / → | piesa anterioară / următoare |
+| / | caută în melodii |
+| Esc | închide fereastra / playerul mare |
+
+Scurtăturile nu reacționează cât timp scrii într-un câmp sau muți un glisor.
 
 **Statistici** (Profil → 📊 Statistici): comutator **Lună / An** și săgeți ‹ › pentru perioadele
 anterioare (până la prima ascultare). Arată ascultările, minutele (din durata pieselor; piesele fără

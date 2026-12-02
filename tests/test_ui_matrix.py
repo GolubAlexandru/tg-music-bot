@@ -433,3 +433,134 @@ def test_update_button_when_already_latest_says_so(tmp_path):
 """
     toast = _with_version(tmp_path, action, 'return document.getElementById("toast").textContent;')
     assert "ultima versiune" in toast
+
+
+# ---------------------------------------------------------------- PC (ecran lat): meniu lateral, bara playerului, tastatură
+CASES_DESKTOP = [(screen, vp) for screen in ("songs", "playlists", "profile", "player", "queue", "mini")
+                 for vp in ("small-laptop", "laptop", "desktop")]
+
+
+@pytest.mark.parametrize(("screen", "viewport"), CASES_DESKTOP)
+def test_desktop_screen_fits(tmp_path, screen, viewport):
+    page = tmp_path / f"{screen}.html"
+    page.write_text(ui_matrix.build_page(ui_matrix.SCREENS[screen]), encoding="utf-8")
+    res = ui_matrix.run(ui_matrix.find_chrome(), page, ui_matrix.VIEWPORTS[viewport], None)
+    assert not res.get("error"), res
+    assert res["overflow"] == [] and res["offscreen"] == [] and res["small"] == [], res
+
+
+def _at(tmp_path, action, probe, viewport, safari=False, tg_extra=""):
+    page = tmp_path / "probe.html"
+    page.write_text(ui_matrix.build_page(action, safari, tg_extra, probe), encoding="utf-8")
+    res = ui_matrix.run(ui_matrix.find_chrome(), page, ui_matrix.VIEWPORTS[viewport], None)
+    assert "value" in res, res
+    return res["value"]
+
+
+_NAV = """const r = document.getElementById("tabs").getBoundingClientRect();
+          return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), innerHeight];"""
+
+
+def test_sidebar_on_pc_bottom_bar_on_phone(tmp_path):
+    left, top, width, height, h = _at(tmp_path, "", _NAV, "laptop")
+    assert left == 0 and top == 0 and 200 <= width <= 260 and height == h       # meniu în stânga, pe toată înălțimea
+    left, top, width, height, h = _at(tmp_path, "", _NAV, "iphone-14")
+    assert width == 390 and top + height == h and height < 120                   # bara de jos, ca înainte
+
+
+_HEADER_OPAQUE = """const cs = getComputedStyle(document.querySelector("#vSongs header"));
+  const m = cs.backgroundColor.match(/rgba?\\(([^)]+)\\)/); const parts = m ? m[1].split(",") : [];
+  return [cs.backgroundImage, parts.length < 4 || parseFloat(parts[3]) === 1];"""
+
+
+@pytest.mark.parametrize("viewport", ["iphone-14", "laptop"])
+def test_chips_area_is_opaque_so_list_does_not_show_through(tmp_path, viewport):
+    image, opaque = _at(tmp_path, "scrollTo(0, 300);", _HEADER_OPAQUE, viewport)
+    assert image == "none" and opaque is True
+
+
+_COLS = """const a = document.getElementById("topBox").getBoundingClientRect();
+  const b = document.querySelector(".col-main").getBoundingClientRect();
+  return [Math.round(a.left), Math.round(b.left), Math.round(a.top), Math.round(b.top)];"""
+
+
+def test_most_played_and_recent_side_by_side_on_pc(tmp_path):
+    a_left, b_left, a_top, b_top = _at(tmp_path, "", _COLS, "desktop")
+    assert b_left > a_left + 300 and abs(a_top - b_top) < 20
+    a_left, b_left, a_top, b_top = _at(tmp_path, "", _COLS, "iphone-14")
+    assert a_left == b_left and b_top > a_top                                     # pe telefon: una sub alta
+
+
+_BAR = """const r = document.getElementById("mini").getBoundingClientRect();
+  const vis = (id) => { const e = document.getElementById(id); const q = e.getBoundingClientRect();
+                        return q.width > 0 && q.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
+  return [Math.round(r.left), Math.round(r.right), Math.round(r.bottom), innerWidth, innerHeight,
+          ["dPrev", "dPlay", "dNext", "dSeek", "dVol", "dLike"].map(vis)];"""
+
+
+def test_pc_player_bar_spans_from_sidebar_to_right_edge(tmp_path):
+    left, right, bottom, w, h, vis = _at(tmp_path, ui_matrix.SCREENS["mini"], _BAR, "laptop")
+    assert 200 <= left <= 260 and right == w and bottom == h and all(vis)
+    left, right, bottom, w, h, vis = _at(tmp_path, ui_matrix.SCREENS["mini"], _BAR, "iphone-14")
+    assert not any(vis)                                                          # telefon: playerul mic de azi
+
+
+_KEYS = ui_matrix.SCREENS["mini"] + """
+  window.__toggles = 0; const real = togglePlay; togglePlay = () => { window.__toggles++; };
+  setTimeout(() => {
+    const key = (el, type, k) => { const e = new KeyboardEvent(type, { key: k, code: k === " " ? "Space" : k,
+                                                                      bubbles: true, cancelable: true });
+                                   el.dispatchEvent(e); return e.defaultPrevented; };
+    window.__space = key(document.body, "keydown", " ");                 // Spațiu → ⏯
+    key(document.getElementById("search"), "keydown", " ");              // scrii în căutare → nimic
+    const next = document.getElementById("dNext"); next.focus();
+    key(next, "keydown", " "); window.__up = key(next, "keyup", " ");    // butonul selectat nu e „apăsat” din nou
+    key(document.body, "keydown", "/");
+  }, 300);
+"""
+
+
+def test_keyboard_space_toggles_and_slash_focuses_search(tmp_path):
+    toggles, space_prevented, keyup_prevented, active = _at(tmp_path, _KEYS, """
+      return [window.__toggles, window.__space, window.__up, document.activeElement.id];""", "laptop")
+    assert toggles == 2                       # o dată pe pagină, o dată pe butonul ⏭ selectat; în căutare nu
+    assert space_prevented is True and keyup_prevented is True
+    assert active == "search"
+
+
+def test_full_player_two_columns_on_pc(tmp_path):
+    probe = """const c = document.getElementById("npCover").getBoundingClientRect();
+      const t = document.querySelector("#np .np-title").getBoundingClientRect();
+      return [Math.round(c.right), Math.round(t.left), Math.round(c.top), Math.round(t.top)];"""
+    cover_right, title_left, cover_top, title_top = _at(tmp_path, ui_matrix.SCREENS["player"], probe, "desktop")
+    assert cover_right < title_left
+    cover_right, title_left, cover_top, title_top = _at(tmp_path, ui_matrix.SCREENS["player"], probe, "iphone-14")
+    assert title_top > cover_top + 100                                          # telefon: titlul sub copertă
+
+
+def test_pc_bar_follows_song_playing_in_other_window(tmp_path):
+    action = ui_matrix.SCREENS["mini"] + """
+  setTimeout(() => { remote = { iid: "x", song: current, playing: false, pos: 50, dur: 200, at: Date.now() };
+                     paintRemoteTime(); }, 300);"""
+    cur, dur, seek = _at(tmp_path, action, """return [document.getElementById("dCur").textContent,
+        document.getElementById("dDur").textContent, document.getElementById("dSeek").value];""", "laptop")
+    assert cur == "0:50" and dur == "3:20" and seek == "250"
+
+
+def test_sidebar_not_covered_by_telegram_top_bar(tmp_path):
+    action = 'document.documentElement.style.setProperty("--tg-safe-area-inset-top", "48px");'
+    top = _at(tmp_path, action, 'return Math.round(document.querySelector("nav#tabs .brand").getBoundingClientRect().top);',
+              "desktop")
+    assert top >= 48
+
+
+_QUEUE = ui_matrix.SCREENS["queue"]
+_SHEET_POS = """const r = document.querySelector(".sheet").getBoundingClientRect();
+  return [Math.round(r.top), Math.round(r.bottom), Math.round(r.left + r.width / 2), innerWidth, innerHeight];"""
+
+
+def test_sheet_is_centred_dialog_on_pc_and_bottom_drawer_on_phone(tmp_path):
+    top, bottom, cx, w, h = _at(tmp_path, _QUEUE, _SHEET_POS, "laptop")
+    assert top > 0 and bottom < h and abs(cx - w / 2) <= 2
+    top, bottom, cx, w, h = _at(tmp_path, _QUEUE, _SHEET_POS, "iphone-14")
+    assert bottom == h

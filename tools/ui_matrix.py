@@ -34,6 +34,9 @@ VIEWPORTS = {
     "iphone-pro-max": (430, 932),
     "landscape": (844, 390),
     "tablet": (768, 1024),
+    "small-laptop": (1024, 768),
+    "laptop": (1366, 768),
+    "desktop": (1920, 1080),
 }
 
 _SONG = {"id": 1, "title": "Nightcall (Extended Version With A Very Long Title)", "artist": "Kavinsky feat. Lovefoxxx",
