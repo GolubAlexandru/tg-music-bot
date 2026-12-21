@@ -1,4 +1,12 @@
-# Bot muzică Telegram (personal)
+# Rezonance — bot de muzică pentru Telegram
+
+[![Încearcă botul în Telegram](https://img.shields.io/badge/Telegram-@RezonanceAbot-26A5E4?logo=telegram&logoColor=white)](https://t.me/RezonanceAbot?start=github)
+
+> **▶️ Încearcă-l:** [t.me/RezonanceAbot](https://t.me/RezonanceAbot?start=github) — intri direct, fără aprobare.
+> Trimite un link de pe YouTube / SoundCloud / Spotify și primești melodia; din meniu deschizi playerul
+> (Mini App) cu biblioteca, playlisturile și redarea în fundal.
+>
+> Python · aiogram 3 · aiohttp · SQLite · yt-dlp · ffmpeg · Docker · Caddy
 
 Trimite-i un link (YouTube, YouTube Music, SoundCloud etc.) și primești melodia direct ca mesaj audio.
 
@@ -75,7 +83,14 @@ comutatorul „Sincronizare zilnică”.
 
 ## Utilizatori noi
 
-Botul e privat. Cine îi scrie și nu are acces primește „am trimis adminilor o cerere de acces”, iar
+**Implicit, accesul e deschis** (`OPEN_ACCESS=1`): cine scrie botului în privat primește acces pe loc și
+alege limba; fiecare admin primește **o singură dată** un anunț „🆕 Utilizator nou” cu numele, @username-ul,
+ID-ul și comanda `/remove <id>` (fără butoane). Linkul public de pe GitHub e
+`t.me/RezonanceAbot?start=github` — cine intră prin el apare la admin cu rândul **„🐙 A venit prin linkul
+de pe GitHub”** (și în modul cu cerere). Cine a fost **refuzat** sau **scos** de un admin nu intră automat:
+primește doar ID-ul, respectiv creează o cerere ✅/❌ ca mai jos.
+
+Cu `OPEN_ACCESS=0` în `.env`, botul e privat: cine îi scrie și nu are acces primește „am trimis adminilor o cerere de acces”, iar
 fiecare admin primește **o singură dată** un mesaj cu numele, @username-ul și ID-ul persoanei, plus
 butoanele **✅ Aprobă** / **❌ Refuză**. Decizia se aplică imediat, fără repornire: în chat, în modul
 inline, în aplicație (Mini App) și la rezumatul lunar / sincronizare.
@@ -92,6 +107,8 @@ inline, în aplicație (Mini App) și la rezumatul lunar / sincronizare.
 Oricine are acces poate invita un prieten: `/invite` în chat sau, în aplicație, **Profil → 👥 Invită un
 prieten** (se deschide fereastra de trimitere din Telegram). Linkul e `t.me/<bot>?start=inv_<cod>`.
 
+- Cu accesul deschis (implicit), prietenul intră direct; cel care a invitat primește „🎉 X a primit acces”,
+  iar adminii văd „Invitat de X” în anunț. Rândurile de mai jos descriu modul `OPEN_ACCESS=0`.
 - **Invitația nu dă acces singură.** Prietenul care deschide linkul primește „X te-a invitat; adminul
   confirmă”, iar adminii primesc cererea obișnuită cu ✅/❌ și rândul „Invitat de X”. Cine a invitat află
   când linkul a fost folosit și când prietenul a fost aprobat.

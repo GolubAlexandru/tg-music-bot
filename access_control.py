@@ -64,6 +64,21 @@ def approve(user_id: int, by: int) -> Result:
     return Result.OK
 
 
+def auto_approve(user_id: int) -> bool:
+    """Acces deschis (config.OPEN_ACCESS): un utilizator nou primește acces fără admin.
+
+    Cei refuzați sau scoși de un admin rămân blocați (decizia adminului contează; îi poate readuce cu /allow).
+    """
+    state = db.access_state(user_id)
+    if state in (REJECTED, REMOVED):
+        log.info("Acces automat refuzat pentru %s: starea e %s (decizie de admin)", user_id, state)
+        return False
+    db.set_access(user_id, APPROVED, None)
+    _approved.add(user_id)
+    log.info("Acces automat acordat: %s (stare anterioară %s)", user_id, state)
+    return True
+
+
 def reject(user_id: int, by: int) -> Result:
     if is_env_user(user_id):
         return Result.ENV_USER

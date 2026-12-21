@@ -538,6 +538,16 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "🙋 New access request:\n<b>{name}</b> {username}\nID: <code>{id}</code>",
         "ru": "🙋 Новый запрос на доступ:\n<b>{name}</b> {username}\nID: <code>{id}</code>",
     },
+    "access_joined": {
+        "ro": "🆕 Utilizator nou (acces automat):\n<b>{name}</b> {username}\nID: <code>{id}</code>\n"
+              "Îl poți scoate cu /remove {id}",
+        "en": "🆕 New user (automatic access):\n<b>{name}</b> {username}\nID: <code>{id}</code>\n"
+              "You can remove them with /remove {id}",
+        "ru": "🆕 Новый пользователь (доступ автоматически):\n<b>{name}</b> {username}\nID: <code>{id}</code>\n"
+              "Убрать: /remove {id}",
+    },
+    "access_via_github": {"ro": "🐙 A venit prin linkul de pe GitHub", "en": "🐙 Came via the GitHub link",
+                          "ru": "🐙 Пришёл(а) по ссылке с GitHub"},
     "access_invited_by": {"ro": "👥 Invitat de: {inviter}", "en": "👥 Invited by: {inviter}",
                           "ru": "👥 Пригласил(а): {inviter}"},
     # ------------------------------------------------------------ ascultare în fundal (coada trimisă în chat)
@@ -601,6 +611,14 @@ TEXTS: dict[str, dict[str, str]] = {
               "Your friend gets access once the admin confirms.",
         "ru": "👥 <b>Твоя ссылка-приглашение</b> (одноразовая, действует {days} дн.):\n{link}\n\n"
               "Друг получит доступ после подтверждения админа.",
+    },
+    "invite_link_open": {
+        "ro": "👥 <b>Linkul tău de invitație</b> (o singură folosință, valabil {days} zile):\n{link}\n\n"
+              "Prietenul tău intră direct, fără aprobare — și afli când a intrat.",
+        "en": "👥 <b>Your invite link</b> (single use, valid for {days} days):\n{link}\n\n"
+              "Your friend gets in right away, no approval needed — and you'll know when they join.",
+        "ru": "👥 <b>Твоя ссылка-приглашение</b> (одноразовая, действует {days} дн.):\n{link}\n\n"
+              "Друг получит доступ сразу, без одобрения — и ты узнаешь, когда он зайдёт.",
     },
     "invite_limit": {
         "ro": "Ai deja {n} invitații active. Așteaptă să fie folosite sau anulează una din aplicație (Profil → Invită).",

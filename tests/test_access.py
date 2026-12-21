@@ -185,6 +185,92 @@ def test_callback_from_stranger_creates_no_request(rdb, answers):
     assert bot.sent == [] and rdb.access_state(STRANGER) is None
 
 
+# ---------------------------------------------------------------- acces deschis (OPEN_ACCESS, implicit)
+
+@pytest.fixture
+def open_access(monkeypatch):
+    import config
+    monkeypatch.setattr(config, "OPEN_ACCESS", True)
+
+
+def test_open_access_new_user_gets_in_without_approval(rdb, answers, open_access):
+    bot = FakeBot()
+    _middleware(_message(STRANGER), bot)
+    assert access_control.is_allowed(STRANGER) and rdb.access_state(STRANGER) == "approved"
+    assert "/start" not in answers[-1] and ("limb" in answers[-1].lower() or "language" in answers[-1].lower())
+    admin_msgs = [s for s in bot.sent if s[0] == ADMIN]
+    assert len(admin_msgs) == 1 and admin_msgs[0][2] is None            # doar anunț, fără ✅/❌
+    assert str(STRANGER) in admin_msgs[0][1] and "/remove" in admin_msgs[0][1]
+
+    rdb.set_lang(STRANGER, "ro")
+    assert _middleware(_message(STRANGER), bot) == ["ro"]                # trece direct la handler
+    assert len([s for s in bot.sent if s[0] == ADMIN]) == 1              # fără alt anunț
+
+
+def test_open_access_pending_request_is_let_in(rdb, answers, open_access):
+    rdb.request_access(STRANGER, "Ana", None)                            # cerere rămasă din modul vechi
+    _middleware(_message(STRANGER), FakeBot())
+    assert access_control.is_allowed(STRANGER)
+
+
+def test_open_access_keeps_admin_decisions(rdb, answers, open_access):
+    rdb.request_access(STRANGER, "Ana", None)
+    access_control.reject(STRANGER, ADMIN)
+    bot = FakeBot()
+    _middleware(_message(STRANGER), bot)
+    assert not access_control.is_allowed(STRANGER) and bot.sent == []
+
+    other = 778
+    access_control.approve(other, ADMIN)
+    access_control.remove(other, ADMIN)
+    _middleware(_message(other), bot)
+    assert not access_control.is_allowed(other) and rdb.access_state(other) == "pending"   # cerere ✅/❌ ca înainte
+
+
+def test_open_access_ignores_groups_and_buttons(rdb, answers, open_access):
+    bot = FakeBot()
+    _middleware(_message(STRANGER, chat_type="group"), bot)
+    cb = CallbackQuery(id="1", from_user=User(id=STRANGER, is_bot=False, first_name="Ana"),
+                       chat_instance="x", data="x")
+    _middleware(cb, bot)
+    assert bot.sent == [] and rdb.access_state(STRANGER) is None
+
+
+def test_open_access_invite_tells_inviter(rdb, answers, open_access):
+    import invites
+    row = invites.create(ENV_USER)
+    msg = Message(message_id=1, date=dt.datetime.now(), chat=Chat(id=STRANGER, type="private"),
+                  from_user=User(id=STRANGER, is_bot=False, first_name="Ana"), text=f"/start inv_{row['code']}")
+    bot = FakeBot()
+    _middleware(msg, bot)
+    assert access_control.is_allowed(STRANGER)
+    assert rdb.get_user(STRANGER)["invited_by"] == ENV_USER
+    assert [s for s in bot.sent if s[0] == ENV_USER]                     # cel care a invitat află
+    assert any(str(ENV_USER) in s[1] for s in bot.sent if s[0] == ADMIN)
+
+
+def _start_msg(user_id: int, text: str) -> Message:
+    return Message(message_id=1, date=dt.datetime.now(), chat=Chat(id=user_id, type="private"),
+                   from_user=User(id=user_id, is_bot=False, first_name="Ana"), text=text)
+
+
+def test_github_link_tells_admin_where_user_came_from(rdb, answers, open_access):
+    bot = FakeBot()
+    _middleware(_start_msg(STRANGER, "/start github"), bot)
+    admin = [s[1] for s in bot.sent if s[0] == ADMIN]
+    assert access_control.is_allowed(STRANGER) and len(admin) == 1 and "GitHub" in admin[0]
+
+    _middleware(_start_msg(778, "/start"), bot)                         # fără sursă → fără mențiune
+    assert "GitHub" not in [s[1] for s in bot.sent if s[0] == ADMIN][-1]
+
+
+def test_github_link_in_request_mode(rdb, answers):
+    bot = FakeBot()
+    _middleware(_start_msg(STRANGER, "/start github"), bot)
+    assert rdb.access_state(STRANGER) == "pending"
+    assert "GitHub" in [s[1] for s in bot.sent if s[0] == ADMIN][0]
+
+
 # ---------------------------------------------------------------- butoanele adminului
 
 class FakeAdminMessage:

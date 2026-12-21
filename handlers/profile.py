@@ -12,6 +12,7 @@ from aiogram.types import CallbackQuery, LinkPreviewOptions, MenuButtonCommands,
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import access_control
+import config
 import invites
 from services import bg_queue, menu_sync
 import runtime
@@ -145,7 +146,8 @@ async def cmd_invite(message: Message, bot: Bot, lang: str) -> None:
     share = "https://t.me/share/url?" + urlencode({"url": url, "text": t(lang, "invite_share_text")})
     kb = InlineKeyboardBuilder()
     kb.button(text=t(lang, "invite_share_btn"), url=share)
-    await message.answer(t(lang, "invite_link", link=url, days=invites.INVITE_DAYS), reply_markup=kb.as_markup(),
+    key = "invite_link_open" if config.OPEN_ACCESS else "invite_link"
+    await message.answer(t(lang, key, link=url, days=invites.INVITE_DAYS), reply_markup=kb.as_markup(),
                          link_preview_options=LinkPreviewOptions(is_disabled=True))
 
 

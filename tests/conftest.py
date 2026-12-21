@@ -16,6 +16,8 @@ _TMP = Path(tempfile.mkdtemp(prefix="tgmusic_tests_"))
 os.environ["BOT_TOKEN"] = "123:test-token"
 os.environ["ALLOWED_USER_IDS"] = "1,2"
 os.environ["ADMIN_USER_IDS"] = "1"
+# Testele vechi verifică modul cu cerere ✅/❌; accesul deschis are testele lui (monkeypatch OPEN_ACCESS=True).
+os.environ["OPEN_ACCESS"] = "0"
 os.environ["DB_PATH"] = str(_TMP / "unused.db")
 # În Docker, /update rulează testele în containerul botului: datele reale (/data) și modul overlay
 # al lui yt-dlp nu trebuie să ajungă în teste.

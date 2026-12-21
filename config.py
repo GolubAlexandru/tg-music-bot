@@ -44,6 +44,10 @@ if not ALLOWED_USER_IDS:
 # Implicit: primul ID din ALLOWED_USER_IDS.
 ADMIN_USER_IDS = set(_parse_ids("ADMIN_USER_IDS")) or set(_allowed[:1])
 
+# Acces deschis (implicit): oricine scrie botului primește acces pe loc, adminii sunt doar anunțați
+# (și îl pot scoate cu /remove). OPEN_ACCESS=0 → modul vechi, cu cerere ✅ Aprobă / ❌ Refuză.
+OPEN_ACCESS = os.getenv("OPEN_ACCESS", "1").strip().lower() not in ("0", "false", "no", "off")
+
 DB_PATH = Path(os.getenv("DB_PATH", "") or DATA_DIR / "songs.db")
 
 # Opțional: calea către ffmpeg (fișierul ffmpeg.exe sau folderul lui). Implicit e căutat în PATH.
