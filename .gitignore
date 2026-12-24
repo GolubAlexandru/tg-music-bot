@@ -15,3 +15,6 @@ bot.lock
 *.dl
 .pytest_cache/
 data/
+
+# Documentația completă (doar locală, nu se urcă pe GitHub)
+NOTITE.md

@@ -25,7 +25,7 @@ services:
       YTDLP_OVERLAY: /data/ytdlp
       TZ: ${TZ:-Europe/Chisinau}       # ora locală: backup-ul zilnic și rezumatul lunar (altfel UTC)
       WEBAPP_HOST: 0.0.0.0             # în container; în afară e publicat doar pe 127.0.0.1 (mai jos)
-    # Adresa fixă (WEBAPP_URL): Caddy de pe gazdă (bot.silvrx.site) → 127.0.0.1:WEBAPP_PORT → container.
+    # Adresa fixă (WEBAPP_URL): Caddy de pe gazdă (domeniul tău) → 127.0.0.1:WEBAPP_PORT → container.
     # Doar pe 127.0.0.1: portul nu e vizibil din rețeaua locală sau din internet direct.
     ports:
       - "127.0.0.1:${WEBAPP_PORT:-8080}:${WEBAPP_PORT:-8080}"

@@ -61,7 +61,7 @@ WEBAPP_PORT = int(os.getenv("WEBAPP_PORT", "") or 8080)
 # Dacă ai un domeniu propriu cu HTTPS, pune-l aici; altfel se folosește un tunel Cloudflare gratuit.
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
 # Unde ascultă serverul aplicației. Implicit doar local; în Docker 0.0.0.0 (portul e publicat doar pe
-# 127.0.0.1 al gazdei, de unde îl preia Caddy → https://bot.silvrx.site).
+# 127.0.0.1 al gazdei, de unde îl preia un proxy HTTPS, ex. Caddy).
 WEBAPP_HOST = os.getenv("WEBAPP_HOST", "").strip() or "127.0.0.1"
 _cf = os.getenv("CLOUDFLARED_PATH", "").strip()
 CLOUDFLARED_PATH = _cf or shutil.which("cloudflared") or next(
